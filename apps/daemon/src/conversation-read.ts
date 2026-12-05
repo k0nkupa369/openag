@@ -2,7 +2,7 @@ import type { Db } from './db/index.js';
 import type { Ledger } from './ledger.js';
 
 // Match owner-facing message rows; model-context eligibility is a separate concern.
-const visible = `e.type IN ('message','bot_output') AND e.actor NOT IN ('user','owner','daemon','scheduler','slack')
+const visible = `e.type IN ('message','bot_output') AND e.actor NOT IN ('user','owner','daemon','scheduler','slack','telegram')
   AND e.actor NOT LIKE 'automation:%'
   AND coalesce(json_extract(e.payload_json,'$.internalConsultation'),0)=0`;
 

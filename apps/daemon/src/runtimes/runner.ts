@@ -67,9 +67,13 @@ function envIdleMs(): number | undefined {
 
 class TurnStalled extends Error {}
 
-/** "slack:<user id>" for a message that came from Slack (see slack.ts); undefined = the desk. */
+/** Telegram admits only the owner's allow-listed private chats, so its turns keep the conversation like desk turns; Slack and other sources stay excluded. */
+const ownerChannel=(source:unknown):boolean=>typeof source==='string'&&(source==='telegram'||source.startsWith('telegram:'));
+
+/** "slack:<user id>" / "telegram:<numeric user id>" for a message that came from a channel (see slack.ts, telegram.ts); undefined = the desk. */
 function sourceOf(message: LedgerEvent): string | undefined {
-  const p = message.payload as { source?: unknown; slackUser?: unknown } | null;
+  const p = message.payload as { source?: unknown; slackUser?: unknown; telegramUser?: unknown } | null;
+  if (p?.source === "telegram") return typeof p.telegramUser === "string" && /^[0-9]{1,16}$/.test(p.telegramUser) ? `telegram:${p.telegramUser}` : "telegram";
   if (p?.source !== "slack") return undefined;
   return typeof p.slackUser === "string" && /^[A-Z0-9]{1,20}$/.test(p.slackUser) ? `slack:${p.slackUser}` : "slack";
 }
@@ -138,7 +142,7 @@ export interface TurnMeta {
    * inherit it. See `turnToolRestriction`.
    */
   unattended?: boolean;
-  /** Where the triggering message came from ("slack:<user>"); non-desk turns are never indexed and tag their approvals. */
+  /** Where the triggering message came from ("slack:<user>", "telegram:<user>"); non-desk turns are never indexed and tag their approvals. */
   source?: string;
   /**
    * With `unattended`: lets the normal gate run, so act-* tools can ask for approval (or run when auto).
@@ -504,7 +508,8 @@ export function createRunner(deps: RunnerDeps): Runner {
     let modeGuidance:string|undefined=permissions.active()?undefined:'Permission replacement awaits owner adoption in Server settings. Tools are unavailable. Do not use another channel or credentials to bypass this requirement.';
     if(promptPermission){try{modeGuidance=permissionGuidance(promptPermission,intersectPermissions(promptPermission,parentScopes()),turnPolicy);}catch{modeGuidance='Inherited permission scope is unavailable. Do not dispatch operations or try another channel; ask the owner for a fresh scope.';}}
     state.guestHistoryRevision=agentRequests.historyRevision(room.id,bot.id,message.id);
-    const fork=state.isolated===true||state.noIndex===true||typeof state.source==='string'||investigation||readCheck?undefined:forkContext(db,room.id);
+    const owned=ownerChannel(state.source);
+    const fork=state.isolated===true||(state.noIndex===true&&!owned)||(typeof state.source==='string'&&!owned)||investigation||readCheck?undefined:forkContext(db,room.id);
     const promptInput={bot,room,roster,guestWork:guestAssignment,coordinator:!guestAssignment&&!state.unattended&&!state.isolated&&!state.agentRequestId&&!state.source&&!investigation&&(room.kind==='direct'?getDefaultBotId(db)===bot.id:room.leadBotId===bot.id),fork,permission:modeGuidance,body:messageWithReply(message,resume?.prompt??text),ownerNotes,memory,recall,recallUnavailable,
       capabilities:state.isolated===true?undefined:deps.capabilityGuidance?.(),
       knowledge:getDefaultBotId(db)===bot.id?knowledge.index():undefined,
@@ -520,8 +525,8 @@ export function createRunner(deps: RunnerDeps): Runner {
           throughId:state[boundaryKey] as number|undefined,afterId:state.historyAfterId as number|undefined});
         for(const [key,value]of Object.entries({[boundaryKey]:history.throughId,historyAfterId:state.historyAfterId??0}))Object.defineProperty(state,key,{value,writable:false,configurable:false,enumerable:true});
         persist();
-        const excluded=state.isolated===true||(!guestAssignment&&state.noIndex===true)||typeof state.source==='string'||room.id.startsWith('_');
-        if(bot.runtime==='api')hostedInput={...buildHostedInput(promptInput,excluded?[]:history.messages,message.actor,typeof state.source==='string'?state.source:undefined),historyOmitted:excluded?0:history.omitted,historyOmittedRange:excluded?undefined:history.omittedRange,historyBoundary:history.throughId};
+        const excluded=state.isolated===true||(!guestAssignment&&state.noIndex===true&&!owned)||(typeof state.source==='string'&&!owned)||room.id.startsWith('_');
+        if(bot.runtime==='api')hostedInput={...buildHostedInput(promptInput,excluded?[]:history.messages,message.actor,typeof state.source==='string'&&!owned?state.source:undefined),historyOmitted:excluded?0:history.omitted,historyOmittedRange:excluded?undefined:history.omittedRange,historyBoundary:history.throughId};
         else {
           const sources=[contextDescriptor('current',promptInput.body,promptInput.body)];
           for(const [source,content] of [['instructions',(bot.config as {instructions?:string})?.instructions],['permission',promptInput.permission],['capabilities',promptInput.capabilities],['fork',promptInput.fork],['owner_notes',promptInput.ownerNotes?.trimEnd()],['memory',promptInput.memory?.trimEnd()],['help',promptInput.knowledge],['skills',promptInput.skills?.trimEnd()]] as const)if(content)sources.push(contextDescriptor(source,content,content));

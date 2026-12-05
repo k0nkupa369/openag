@@ -14,7 +14,7 @@ export interface GateRequest {
   turnId: string;
   toolName: string;
   args: unknown;
-  /** Where the turn came from (e.g. "slack:U0123"); shown with the approval. */
+  /** Where the turn came from (e.g. "slack:U0123", "telegram:123456789"); shown with the approval. */
   source?: string | null;
   permission?: { session: PermissionSession; requirement: PermissionRequirement; approvalPolicy?: 'ask'|'never' };
 }

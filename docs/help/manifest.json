@@ -205,5 +205,14 @@
       "apps/daemon/src/management-settings.ts",
       "apps/desk/src/components/ApprovalCard.tsx"
     ]
+  },
+  {
+    "slug": "telegram",
+    "title": "Telegram",
+    "summary": "Message agents from Telegram: setup, allow-list, replies, desk-only approvals.",
+    "sources": [
+      "docs/notes/telegram.md",
+      "apps/desk/src/components/TelegramPanel.tsx"
+    ]
   }
 ]

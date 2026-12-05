@@ -60,6 +60,7 @@ describe("settings API", () => {
       limits: { maxTurnsPerBotPerDay: 0, maxUnattendedPerDay: 0 },
       rtc: { enabled: false, server: "https://ntfy.sh", topic: null, stun: ["stun:stun.l.google.com:19302"] },
       slack: { enabled: false, roomId: null, channelId: null, allowedUsers: [] },
+      telegram: { enabled: false, allowedUserIds: [], conversationId: "" },
         apps: { enabled: {}, paused: {} },
       computer: { backend: "cua" },
         reflection: { enabled: false, time: "03:30", botId: null, lookbackHours: 24, maxMemoryProposals: 5, maxSkillProposals: 3 },

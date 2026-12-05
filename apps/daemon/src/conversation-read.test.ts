@@ -36,6 +36,7 @@ describe("conversationUnread", () => {
     ledger.append("r1", "daemon", "message", { text: "notice" });
     ledger.append("r1", "scheduler", "message", { text: "tick" });
     ledger.append("r1", "slack", "message", { text: "from slack" });
+    ledger.append("r1", "telegram", "message", { text: "from telegram" });
     ledger.append("r1", "automation:nightly", "message", { text: "auto" });
     ledger.append("r1", "boss", "tool_call", { name: "x" });
     expect(conversationUnread(db, "r1").firstUnread).toBeNull();

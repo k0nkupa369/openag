@@ -398,6 +398,7 @@ export interface DaemonSettings {
   push?: PushSettings;
   reflection?: ReflectionSettings;
   slack?: SlackSettings;
+  telegram?: TelegramSettings;
   rtc?: RtcSettings;
   backup?: BackupSettings;
   limits?: LimitsSettings;
@@ -523,6 +524,30 @@ export interface SlackStatus {
   dropped: number;
   lastError: string | null;
   lastEventAt: number | null;
+}
+
+/** Mirrors the daemon's `telegram` setting. The bot token lives only in the daemon environment. Limited devices see allowedUserIds masked. */
+export interface TelegramSettings {
+  enabled: boolean;
+  /** Numeric Telegram user ids allowed to message the bots. An empty list allows nobody. */
+  allowedUserIds: string[];
+  /** Destination conversation id. Empty = the default bot's direct chat. */
+  conversationId: string;
+}
+
+/** Mirrors GET /telegram/status. `allowedUserIds` is omitted for Limited devices. */
+export interface TelegramStatus {
+  /** TELEGRAM_BOT_TOKEN is set in the daemon environment. */
+  configured: boolean;
+  enabled: boolean;
+  connected: boolean;
+  botUsername: string | null;
+  /** Epoch milliseconds. */
+  lastReceivedAt: number | null;
+  lastError: string | null;
+  /** Resolved destination conversation id. */
+  destination: string | null;
+  allowedUserIds?: string[];
 }
 
 export interface ReflectionSettings {

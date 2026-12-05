@@ -72,7 +72,7 @@ export function createQuestions(db:Db,ledger:Ledger){
    const legacy=db.prepare(`WITH RECURSIVE family(child,ancestor) AS (
      SELECT id,id FROM work UNION ALL SELECT f.child,w.parent_id FROM family f JOIN work w ON w.id=f.ancestor WHERE w.parent_id IS NOT NULL
    ) SELECT DISTINCT w.id FROM work w JOIN family f ON f.child=w.id JOIN work root ON root.id=f.ancestor JOIN events e ON e.id=root.request_id
-   WHERE root.parent_id IS NULL AND (root.creation_key IS NOT NULL OR e.actor='user' OR json_extract(e.payload_json,'$.source')='slack')
+   WHERE root.parent_id IS NULL AND (root.creation_key IS NOT NULL OR e.actor='user' OR json_extract(e.payload_json,'$.source') IN ('slack','telegram'))
    AND w.needs_input=1 AND w.cancel_requested_at IS NULL AND substr(w.room_id,1,1)!='_'
    AND NOT EXISTS(SELECT 1 FROM work_questions q WHERE q.work_id=w.id)
    AND NOT EXISTS(SELECT 1 FROM work_runs r JOIN turns t ON t.id=r.turn_id WHERE r.work_id=w.id AND (json_extract(t.state_json,'$.unattended')=1 OR json_extract(t.state_json,'$.isolated')=1))

@@ -24,6 +24,7 @@ const PATTERNS: Array<[RegExp, string]> = [
   [/\bgh[pousr]_[A-Za-z0-9]{30,}/g, "github-token"],
   [/\bgithub_pat_[A-Za-z0-9_]{40,}/g, "github-token"],
   [/\bxox[abprs]-[A-Za-z0-9-]{10,}/g, "slack-token"],
+  [/\b[0-9]{6,12}:[A-Za-z0-9_-]{30,}/g, "telegram-token"],
   [/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, "aws-key"],
   [/\boag_[A-Za-z0-9_-]{40,}/g, "device-token"],
   [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, "jwt"],

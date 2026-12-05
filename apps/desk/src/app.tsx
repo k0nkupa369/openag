@@ -365,7 +365,7 @@ function Workspace({
       content = <AppLibraryPage api={api} integrationId={route.integrationId} />;
       break;
     case "connectors":
-      content = <ConnectorsView api={api} integrationId={route.integrationId} />;
+      content = <ConnectorsView api={api} integrationId={route.integrationId} canManage={identity?.kind === "owner" || identity?.access === "full"} />;
       break;
     case "bots":
       content = <BotLink api={api} botId={route.botId} onOpenChat={openHome} />;

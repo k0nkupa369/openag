@@ -40,6 +40,7 @@ import { getDefaultBotId } from "./defaultbot.js";
 import { createDeskRoom, readRoomCreation, RoomCreationError, roomUpdateSchema, updateDeskRoom } from "./roomcreation.js";
 import { createIngress } from "./ingress.js";
 import type { SlackChannel } from "./slack.js";
+import type { TelegramChannel } from "./telegram.js";
 import type { Backups } from "./backup.js";
 import type { Ops } from "./ops.js";
 import type { ReadinessService } from "./readiness.js";
@@ -51,7 +52,7 @@ import type { Ledger, LedgerEvent } from "./ledger.js";
 import { createStaticHandler } from "./static.js";
 import { type Bot, addMember, getBot, getRoom, listBots, listRooms, type Room, updateBot } from "./rooms.js";
 import { type Avatar, BotSettingsError, needsOwner, parseAvatar, parseBotSettings, saveBotSettings } from "./botsettings.js";
-import { getSetting, isSettingKey, listSettings, resolveTimezone, SettingsError, setSetting, type Push, type Rtc } from "./settings.js";
+import { getSetting, isSettingKey, listSettings, resolveTimezone, SettingsError, setSetting, type Push, type Rtc, type TelegramSetting } from "./settings.js";
 import { listWakeDecisions, setWakeFeedback } from "./wake.js";
 import { deliverBrief } from "./brief.js";
 import type { Reflection } from "./reflection.js";
@@ -143,6 +144,7 @@ export interface GatewayDeps {
   /** Room router for messages without an @mention (router.ts). Without it every room uses its lead. */
   router?: RoomRouter;
   slack?: Pick<SlackChannel, "reload" | "status">;
+  telegram?: Pick<TelegramChannel, "reload" | "status">;
   rtc?: Pick<RtcService, "reload" | "status" | "createInvite">;
   backups?: Backups;
   ops?: Pick<Ops, "status">;
@@ -229,6 +231,8 @@ export function toBotInfo(bot: Bot, env = process.env, defaultBotId: string | nu
 const auditSetting = (key: string, value: unknown): unknown => {
   if (key === "profile") return { fields: ["name", "avatar"] };
   if (key === "skillLibrary") return { enabled: (value as { enabled: boolean }).enabled };
+  // Telegram user ids are private: the audit trail records how many, not who.
+  if (key === "telegram" && typeof value === "object" && value !== null) return { ...(value as TelegramSetting), allowedUserIds: (value as TelegramSetting).allowedUserIds.length };
   if ((key !== "push" && key !== "rtc") || typeof value !== "object" || value === null) return value;
   return { ...(value as Push), topic: (value as Push).topic ? "(set)" : null };
 };
@@ -741,6 +745,12 @@ export function createGateway(deps: GatewayDeps): Hono<AppEnv> {
 
   app.get("/slack", (c) => c.json(deps.slack?.status() ?? { enabled: false, inert: "not available", connected: false, received: 0, sent: 0, dropped: 0, lastError: null, lastEventAt: null, lastFrameAt: null }));
 
+  // Any device may read the state; the allow-list is the owner's (a Limited device does not see user ids). Never the token.
+  app.get("/telegram/status", (c) => {
+    const { allowedUserIds, ...status } = deps.telegram?.status() ?? { configured: false, enabled: false, connected: false, botUsername: null, lastReceivedAt: null, lastError: null, destination: null, allowedUserIds: [] };
+    return c.json(c.get("principal").kind === "owner" ? { ...status, allowedUserIds } : status);
+  });
+
   app.get("/router", (c) => c.json({ strategies: (deps.router?.availability() ?? [{ strategy: "lead", reason: null }]).map(option => {
     const providers = deps.router?.providers(option.strategy) ?? [];
     return { ...option, reason: option.strategy === "lead" || providers.some(p => p.configured) ? null : "Compatible provider credentials are not set", providers };
@@ -980,7 +990,8 @@ export function createGateway(deps: GatewayDeps): Hono<AppEnv> {
     // The ntfy topic is a secret too: anyone holding it receives alerts, even after their device is revoked.
     const all = listSettings(db), owner = c.get("principal").kind === "owner";
     return c.json({ settings: { ...all, skillLibrary: getDefaultRedactor().redact(all.skillLibrary), rtc: { ...all.rtc, topic: all.rtc.topic ? "(set)" : null },
-      push: owner ? all.push : { ...all.push, topic: all.push.topic ? "(set)" : null } } });
+      push: owner ? all.push : { ...all.push, topic: all.push.topic ? "(set)" : null },
+      telegram: owner ? all.telegram : { ...all.telegram, allowedUserIds: [] } } });
   });
 
   app.put("/settings/:key", async (c) => {
@@ -995,6 +1006,10 @@ export function createGateway(deps: GatewayDeps): Hono<AppEnv> {
     if (key === "rtc" && body && typeof body === "object" && (body as { topic?: unknown }).topic === "(set)") body = { ...body, topic: getSetting(db, "rtc").topic };
     // A save that does not mention webPush (the ntfy form, an older desk) keeps it: PUT replaces the whole value.
     if (key === "push" && body && typeof body === "object" && (body as { webPush?: unknown }).webPush === undefined) body = { ...body, webPush: getSetting(db, "push").webPush };
+    if (key === "telegram") {
+      const conversationId = (body as { conversationId?: unknown } | null | undefined)?.conversationId;
+      if (typeof conversationId === "string" && conversationId !== "" && (conversationId.startsWith("_") || !getRoom(db, conversationId))) return c.json({ error: "conversationId must be empty or name an existing conversation" }, 400);
+    }
     if (key === "defaultBot") {
       const botId = (body as { botId?: unknown } | null | undefined)?.botId;
       if (typeof botId !== "string" || !getBot(db, botId)) return c.json({ error: "botId must name an existing bot" }, 400);
@@ -1027,6 +1042,7 @@ export function createGateway(deps: GatewayDeps): Hono<AppEnv> {
     if (key === "push") getDefaultRedactor().addSecret((to as Push).topic ?? "");
     if (key === "connectorSignIn") deps.composio?.invalidateFlows();
     if (key === "slack") deps.slack?.reload();
+    if (key === "telegram") deps.telegram?.reload();
     if (key === "rtc") {
       getDefaultRedactor().addSecret((to as Rtc).topic ?? "");
       deps.rtc?.reload();

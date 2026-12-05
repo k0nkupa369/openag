@@ -17,14 +17,14 @@ try{
   const env={...base};delete env.OPENAG_TOKEN;
   for(const name of modelProviders().flatMap(p=>p.envVars))delete env[name];
   for(const key of Object.keys(env))if(key.endsWith('_API_KEY'))delete env[key];
-  for(const key of Object.keys(env))if(key.startsWith('OPENAG_SIGNIN_')||key.startsWith('OPENAG_GOOGLE_')||key.startsWith('OPENAG_COMPOSIO_')||key==='OPENAG_CONNECTOR_KEY'||key.startsWith('BROWSERBASE_')||key.startsWith('OPENAG_SSH_')||key.startsWith('SLACK_')||key.startsWith('OPENAG_RTC_')||key==='OPENAG_HEALTHCHECK_URL'||key==='OPENAG_BACKUP_DIR')delete env[key];
+  for(const key of Object.keys(env))if(key.startsWith('OPENAG_SIGNIN_')||key.startsWith('OPENAG_GOOGLE_')||key.startsWith('OPENAG_COMPOSIO_')||key==='OPENAG_CONNECTOR_KEY'||key.startsWith('BROWSERBASE_')||key.startsWith('OPENAG_SSH_')||key.startsWith('SLACK_')||key.startsWith('TELEGRAM_')||key.startsWith('OPENAG_RTC_')||key==='OPENAG_HEALTHCHECK_URL'||key==='OPENAG_BACKUP_DIR')delete env[key];
   return env;
  };
  const providerVars=[...new Set(modelProviders().flatMap(p=>p.envVars))];
  assert.ok(providerVars.length>5,'provider registry has env vars to cover');
  const sample={PATH:'/bin',HOME:'/h',LANG:'C',TMPDIR:'/t',OPENAG_DATA:'/d',OPENAG_PORT:'4747',OPENAG_TZ:'UTC',OPENAG_BOSS_MODEL:'x',MCP_REMOTE_TOKEN:'t',GITHUB_TOKEN:'g',EXAMPLE_TOKEN:'e',
   OPENAG_TOKEN:'owner',OPENAG_CONNECTOR_KEY:'k',OPENAG_HEALTHCHECK_URL:'u',OPENAG_BACKUP_DIR:'/b',BRAVE_API_KEY:'b',ANTHROPIC_API_KEY:'a',LINEAR_API_KEY:'l',TYPESAFE_API_KEY:'t',
-  OPENAG_SIGNIN_X:'1',OPENAG_GOOGLE_X:'1',OPENAG_COMPOSIO_X:'1',OPENAG_SSH_HOST:'1',OPENAG_RTC_X:'1',BROWSERBASE_PROJECT_ID:'1',SLACK_BOT_TOKEN:'1',SLACK_APP_TOKEN:'1',
+  OPENAG_SIGNIN_X:'1',OPENAG_GOOGLE_X:'1',OPENAG_COMPOSIO_X:'1',OPENAG_SSH_HOST:'1',OPENAG_RTC_X:'1',BROWSERBASE_PROJECT_ID:'1',SLACK_BOT_TOKEN:'1',SLACK_APP_TOKEN:'1',TELEGRAM_BOT_TOKEN:'1',
   ...Object.fromEntries(providerVars.map(name=>[name,'v']))};
  assert.deepEqual(Object.keys(withoutOwnerSecrets(sample)).sort(),Object.keys(legacy(sample)).sort(),'bot env stripping is unchanged by the extraction');
  for(const name of Object.keys(sample))assert.equal(isDaemonSecretEnvName(name),!(name in legacy(sample)),`predicate matches stripper for ${name}`);

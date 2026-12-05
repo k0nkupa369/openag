@@ -62,6 +62,7 @@ Other remaining gates:
 - OA-307 TURN and reconnect for WebRTC: TURN reaches pairing phones, 7-day device credentials, reconnect on blips and resume, stale-attempt cleanup, relay diagnostics and interface binding. Lab-checked through a coturn relay, including from a second network where STUN alone failed ([webrtc.md](docs/notes/webrtc.md)). **Parked (owner, 12 Nov 2026):** public relay with a real phone on mobile data, iOS Safari and the installed PWA.
 - Web Push notifications for 0.6.0: built (end-to-end encrypted pushes to the installed desk, per-device subscriptions removed on revoke, ntfy kept alongside) with controlled tests and a real FCM delivery to Android Chrome, plus revoke ([web-push.md](docs/notes/web-push.md)). iOS, Mozilla and Apple push services are pending.
 - 0.8.0 History search, owner notes and skill curator ([spec](docs/specs/release-0.8-memory.md), [history-search.md](docs/notes/history-search.md), [owner-notes.md](docs/notes/owner-notes.md), [skills.md](docs/notes/skills.md)): controlled tests, rendered desktop/phone checks in Chromium, and a real Claude and Codex journey calling `history_search` twice in one session (26 Nov 2026). Remaining: a physical phone in Safari, a screen reader, and a real nightly reflection run that proposes an owner note, a skill revision or an archive.
+- 0.9.0 Telegram channel ([spec](docs/specs/release-0.9-telegram.md), [telegram.md](docs/notes/telegram.md)): controlled tests, rendered desk card checks in Chromium, and a live journey with a real bot on 5 Dec 2026 (Claude and Codex round trips with a second message in one session, the approval notice, a message sent while the daemon was down). Remaining: accepting an approval and then returning its result, an API-runtime bot over Telegram (including the conversation history change), and the installed service.
 - OA-354 Live connector acceptance: Apple Mail, Calendar, Reminders and Notes passed; live Google acceptance is deferred and needs separate authority and a disposable target ([apple-live-acceptance.md](docs/notes/apple-live-acceptance.md)).
 
 ## Open
@@ -69,7 +70,6 @@ Other remaining gates:
 Not yet built.
 
 **Planned releases** (draft specs)
-- 0.9 Telegram channel ([spec](docs/specs/release-0.9-telegram.md)).
 - 0.10 Talk mode and automation templates ([spec](docs/specs/release-0.10-desk.md)).
 
 **Memory, models and routing**

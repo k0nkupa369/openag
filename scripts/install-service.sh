@@ -5,7 +5,7 @@
 # API keys for the API runtime are NOT copied into the plist; add them to its EnvironmentVariables yourself.
 # OPENAG_SEED_SAMPLE=1 also seeds the development sample (room main + boss/coder/researcher/codex); off by default.
 # OPENAG_KEEP_AWAKE=1 wraps the daemon in `caffeinate -i` so the Mac does not idle-sleep while it runs.
-# Also copied when set: OPENAG_HOST (127.0.0.1 default; 0.0.0.0 for LAN access), OPENAG_SIGNIN_RELAY_URL, OPENAG_HEALTHCHECK_URL, OPENAG_BACKUP_DIR, OPENAG_TURN_IDLE_MIN, OPENAG_RTC_TURN_URLS/SECRET, SLACK_APP_TOKEN/BOT_TOKEN,
+# Also copied when set: OPENAG_HOST (127.0.0.1 default; 0.0.0.0 for LAN access), OPENAG_SIGNIN_RELAY_URL, OPENAG_HEALTHCHECK_URL, OPENAG_BACKUP_DIR, OPENAG_TURN_IDLE_MIN, OPENAG_RTC_TURN_URLS/SECRET, SLACK_APP_TOKEN/BOT_TOKEN, TELEGRAM_BOT_TOKEN,
 # OPENAG_OLLAMA_URL, OPENAG_TZ (values from an existing install are kept).
 # Dry run: OPENAG_SERVICE_DRY_RUN=1 OPENAG_PLIST_OUT=/some/path.plist renders and lints the plist and loads nothing.
 set -euo pipefail
@@ -70,7 +70,7 @@ plutil -replace EnvironmentVariables.PATH -string "$SERVICE_PATH" "$DEST"
 [ -z "${OPENAG_BOSS_MODEL:-}" ] || plutil -insert EnvironmentVariables.OPENAG_BOSS_MODEL -string "$OPENAG_BOSS_MODEL" "$DEST"
 # Optional settings and secrets, copied into the plist (mode 600) ONLY when set in this shell. An existing install's values
 # are kept when the variable is not set now, so re-running the installer never silently drops them.
-for NAME in OPENAG_HOST OPENAG_SIGNIN_RELAY_URL OPENAG_SIGNIN_ROUTE OPENAG_PUBLIC_URL OPENAG_CONNECTOR_KEY OPENAG_COMPOSIO_REDIRECT_URI OPENAG_GOOGLE_CLIENT_ID OPENAG_GOOGLE_CLIENT_SECRET OPENAG_GOOGLE_REDIRECT_URI OPENAG_HEALTHCHECK_URL OPENAG_BACKUP_DIR OPENAG_TURN_IDLE_MIN OPENAG_RTC_TURN_URLS OPENAG_RTC_TURN_SECRET SLACK_APP_TOKEN SLACK_BOT_TOKEN OPENAG_OLLAMA_URL OPENAG_TZ; do
+for NAME in OPENAG_HOST OPENAG_SIGNIN_RELAY_URL OPENAG_SIGNIN_ROUTE OPENAG_PUBLIC_URL OPENAG_CONNECTOR_KEY OPENAG_COMPOSIO_REDIRECT_URI OPENAG_GOOGLE_CLIENT_ID OPENAG_GOOGLE_CLIENT_SECRET OPENAG_GOOGLE_REDIRECT_URI OPENAG_HEALTHCHECK_URL OPENAG_BACKUP_DIR OPENAG_TURN_IDLE_MIN OPENAG_RTC_TURN_URLS OPENAG_RTC_TURN_SECRET SLACK_APP_TOKEN SLACK_BOT_TOKEN TELEGRAM_BOT_TOKEN OPENAG_OLLAMA_URL OPENAG_TZ; do
   VALUE="${!NAME:-}"
   if [ -z "$VALUE" ] && [ -f "$EXISTING_PLIST" ]; then
     VALUE="$(plutil -extract "EnvironmentVariables.$NAME" raw -o - "$EXISTING_PLIST" 2>/dev/null || true)"

@@ -407,6 +407,36 @@ export const SCENARIOS = {
     });
   },
 
+  /** Release 0.9 Telegram card in Connectors: badge per state, allow-list validation, Limited read-only. Status and the setting are mocked in the browser, so no daemon Telegram route or token is needed. */
+  async telegram(h) {
+    const base = { configured: true, enabled: true, connected: true, botUsername: 'openag_bot', lastReceivedAt: Date.now() - 5 * 60_000, lastError: null, destination: 'main', allowedUserIds: ['123456789'] };
+    const setting = { enabled: true, allowedUserIds: ['123456789'], conversationId: '' };
+    const limited = (await h.json('/devices', 'POST', { name: 'Limited phone' })).token;
+    const mock = (status, masked = false) => async page => {
+      await page.route('**/telegram/status', route => route.fulfill({ json: status }));
+      await page.route(/\/settings$/, async route => { const res = await route.fetch(); const body = await res.json(); body.settings.telegram = masked ? { ...setting, allowedUserIds: [] } : setting; await route.fulfill({ response: res, json: body }); });
+      await page.reload(); await page.waitForLoadState('networkidle');
+      await page.getByRole('heading', { name: 'Telegram' }).scrollIntoViewIfNeeded();
+    };
+    const card = page => page.locator('section, [data-slot="card"]').filter({ has: page.getByRole('heading', { name: 'Telegram' }) }).last();
+    const badge = async (page, label) => assert.ok(await card(page).getByText(label, { exact: true }).first().isVisible(), `badge ${label}`);
+    await h.capture('telegram', 'connected', '#/connectors', { act: mock(base), check: async page => { await badge(page, 'Connected'); assert.ok(await card(page).getByText('@openag_bot').isVisible(), 'bot username'); assert.equal(await page.getByLabel('Allowed Telegram user ids').inputValue(), '123456789'); } });
+    await h.capture('telegram', 'needs-setup', '#/connectors', { act: mock({ ...base, configured: false, enabled: false, connected: false, botUsername: null, lastReceivedAt: null, allowedUserIds: [] }), check: async page => { await badge(page, 'Needs setup'); assert.ok(await card(page).getByText('TELEGRAM_BOT_TOKEN is not set in the daemon environment.').isVisible()); } });
+    await h.capture('telegram', 'error', '#/connectors', { act: mock({ ...base, connected: false, lastError: 'Telegram rejected the bot token' }), check: async page => { await badge(page, 'Error'); assert.ok(await card(page).getByText('Telegram rejected the bot token').isVisible(), 'last error shown'); } });
+    await h.capture('telegram', 'invalid-id', '#/connectors', {
+      act: async page => { await mock(base)(page); await page.getByLabel('Allowed Telegram user ids').fill('123456789, @alice'); },
+      check: async page => { assert.ok(await page.getByText('Not a numeric user id: @alice').isVisible(), 'inline validation'); assert.ok(await page.getByRole('button', { name: 'Save Telegram settings' }).isDisabled(), 'Save blocked'); },
+    });
+    await h.capture('telegram', 'setup-guide', '#/connectors', {
+      act: async page => { await mock(base)(page); await card(page).getByRole('button', { name: 'Setup guide' }).click(); await page.getByText('Message @userinfobot', { exact: false }).scrollIntoViewIfNeeded(); },
+      check: async page => assert.ok(await page.getByText('TELEGRAM_BOT_TOKEN to the token', { exact: false }).isVisible(), 'guide expanded'),
+    });
+    await h.capture('telegram', 'limited-read-only', '#/connectors', {
+      token: limited, act: mock({ ...base, allowedUserIds: undefined }, true),
+      check: async page => { await badge(page, 'Connected'); assert.equal(await page.getByLabel('Allowed Telegram user ids').count(), 0, 'no allow-list'); assert.equal(await page.getByRole('button', { name: 'Save Telegram settings' }).count(), 0, 'no Save'); assert.ok(await page.getByText('Full access is required to change Telegram settings.').isVisible()); },
+    });
+  },
+
   /** OA-459 saved reflection memory (Memories and Reflection) and OA-390 agent avatars (editor, rotation, expression). */
   async 'OA-459'(h) {
     await h.json('/bots/boss/memory', 'PUT', { text: '- Prefers short status updates in the morning.\n- Invoices go to the shared finance inbox.\n- ' + 'A long remembered preference that should wrap without widening the page. '.repeat(3) });

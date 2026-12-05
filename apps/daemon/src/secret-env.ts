@@ -10,7 +10,7 @@ export function isDaemonSecretEnvName(name: string): boolean {
   // API keys belong to the DAEMON (room router, Apps, hosted models); ANTHROPIC_API_KEY would also make Claude Code bill an API account.
   if (name.endsWith("_API_KEY")) return true;
   if (modelProviders().some(provider => provider.envVars.includes(name))) return true;
-  return ["OPENAG_SIGNIN_", "OPENAG_GOOGLE_", "OPENAG_COMPOSIO_", "OPENAG_SSH_", "OPENAG_RTC_", "OPENAG_MCP_", "BROWSERBASE_", "SLACK_"].some(prefix => name.startsWith(prefix));
+  return ["OPENAG_SIGNIN_", "OPENAG_GOOGLE_", "OPENAG_COMPOSIO_", "OPENAG_SSH_", "OPENAG_RTC_", "OPENAG_MCP_", "BROWSERBASE_", "SLACK_", "TELEGRAM_"].some(prefix => name.startsWith(prefix));
 }
 
 /**

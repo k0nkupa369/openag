@@ -31,6 +31,8 @@ Integration input requests use shared labelled fields and checkbox groups for mu
 
 Slack setup is in Connectors. Its connection badge reports state separately from the Enable Slack setting. Room/channel fields and the allowed-user list remain explicit; Server setup and Connection activity expand for credential setup guidance and counters. Saving still requires Full access and never grants tool approval. See [Slack behaviour](../notes/slack.md).
 
+Telegram has its own Connectors card for messaging agents from a phone; see the `telegram` help topic.
+
 Local setup follows requirements, package/access review, acknowledgement, an owner-run terminal command, then an explicit Reload and check installation (App) or Reconnect and check installation (MCP). Package details and rollback stay expandable. A changed package, target or command clears acknowledgement. A failed status read never reports installation success. Detected Apps still require a separate Review and enable action in Connectors. See docs/notes/desk-integrations-ux.md.
 
 Disconnect opens a confirmation with Keep connection focused first. Gmail and Drive share a Google account: disconnect removes both; Pause this service affects only the selected service. Composio disconnect removes local access; provider grant revocation remains separate. Return to connection after sign-in reopens that integration, using current status to choose setup or management. Google keeps the selected Gmail/Drive service name only for this browser session; if unavailable, it returns to Gmail.

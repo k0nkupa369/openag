@@ -28,7 +28,7 @@ export interface Approval {
   status: ApprovalStatus;
   edit: unknown;
   responseText: string | null;
-  /** Where the requesting turn came from (e.g. "slack:U0123456789"); null = the desk. */
+  /** Where the requesting turn came from (e.g. "slack:U0123456789", "telegram:123456789"); null = the desk. */
   source: string | null;
   createdAt: number;
   decidedAt: number | null;

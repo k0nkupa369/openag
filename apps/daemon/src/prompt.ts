@@ -83,7 +83,7 @@ function conversationMessages(history:import('./ledger.js').LedgerEvent[]):Hoste
     const text=messageWithReply(e,typeof p.text==='string'?p.text:'');
     const refs=p.attachments?.slice(0,4).map(a=>({id:a.id,name:a.name}));
     const body=refs?.length?text+'\nHistorical attachment references (content not supplied): '+JSON.stringify(refs):text;
-    return {reference:e.id,role:e.type==='bot_output'?'assistant':'user',content:e.type==='message'&&!['user','slack'].includes(e.actor)?forwarded(e.actor,body):body};
+    return {reference:e.id,role:e.type==='bot_output'?'assistant':'user',content:e.type==='message'&&!['user','slack','telegram'].includes(e.actor)?forwarded(e.actor,body):body};
   });
 }
 
@@ -114,7 +114,7 @@ export function buildHostedInput(input:Parameters<typeof buildPrompt>[0],history
   ];
   if(mayDelegate(input.bot,input.room)&&input.roster.some(b=>b.id!==input.bot.id))rules.push('To delegate, start a line with the @handle of a member from the members list, followed by the task. Do not delegate to yourself.');
   if(input.coordinator)rules.push(coordinatorGuidance);
-  const current=source?JSON.stringify({kind:'external_data',author:actor,source,text:input.body}):['user','slack'].includes(actor)?input.body:forwarded(actor,input.body);
+  const current=source?JSON.stringify({kind:'external_data',author:actor,source,text:input.body}):['user','slack','telegram'].includes(actor)?input.body:forwarded(actor,input.body);
   const data=[{source:'conversation',content:JSON.stringify({agent:input.bot.handle,name:input.bot.name,room:input.room.id,kind:input.room.kind,members:input.roster.map(b=>({handle:b.handle,name:b.name,you:b.id===input.bot.id||undefined,lead:input.room.leadBotId===b.id||undefined,description:configString(b.config,'description')}))})}];
   for(const [source,content] of [['fork',input.fork],['owner_notes',input.ownerNotes],['memory',input.memory],['help',input.knowledge],['skills',input.skills]] as const)if(content)data.push({source,content});
   for(const [i,hit]of(input.recall??[]).slice(0,4).entries())data.push({source:`recall:${i+1}`,content:hit.slice(0,600)});

@@ -11,7 +11,7 @@ import { getSetting, setSetting } from "./settings.js";
 /**
  * What makes the agent really always-on, computed from live state. `apply` enables the heartbeat, reflection and brief.
  * Reflection uses an isolated turn followed by daemon-managed memory saves; skills require approval. It never enables push,
- * Slack, WebRTC or anything that needs a secret or an outside account.
+ * Slack, Telegram, WebRTC or anything that needs a secret or an outside account.
  */
 
 const BACKUP_FRESH_MS = 36 * 3_600_000;
@@ -61,6 +61,8 @@ export function createReadiness(deps: ReadinessDeps) {
     const devices = deps.auth.listDevices().filter((d) => d.revokedAt === null).length;
     const bots = listBots(db).length;
     const slack = getSetting(db, "slack");
+    const telegram = getSetting(db, "telegram");
+    const telegramToken = /^[0-9]{5,20}:[A-Za-z0-9_-]{20,80}$/.test(env.TELEGRAM_BOT_TOKEN ?? "");
     const rtc = getSetting(db, "rtc");
 
     const items: ReadinessItem[] = [
@@ -76,6 +78,7 @@ export function createReadiness(deps: ReadinessDeps) {
       { id: "bots", title: "At least two bots", required: true, done: bots >= 2, detail: `${bots} configured`, how: "Add a specialist next to the lead (see scripts/seed)." },
       { id: "keepawake", title: "Keeps the Mac awake", required: false, done: env.OPENAG_KEEP_AWAKE === "1", detail: env.OPENAG_KEEP_AWAKE === "1" ? "on" : "not set for this process", how: "Reinstall with OPENAG_KEEP_AWAKE=1 if the Mac idle-sleeps." },
       { id: "slack", title: "Slack channel", required: false, done: slack.enabled, detail: slack.enabled ? "on" : "off", how: "Optional: docs/notes/slack.md." },
+      { id: "telegram", title: "Telegram channel", required: false, done: telegram.enabled && telegramToken, detail: telegram.enabled ? (telegramToken ? "on" : "enabled but TELEGRAM_BOT_TOKEN is not set") : "off", how: "Optional: docs/notes/telegram.md." },
       { id: "webrtc", title: "WebRTC join without VPN", required: false, done: rtc.enabled, detail: rtc.enabled ? "on" : "off", how: "Optional: Tailscale already covers this." },
     ];
     return { ready: items.filter((i) => i.required).every((i) => i.done), items };

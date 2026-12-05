@@ -2,6 +2,17 @@
 
 All notable changes to OpenAg are recorded here. Versions follow [Semantic Versioning](https://semver.org); before 1.0, minor versions may change interfaces.
 
+## 0.9.0
+
+### Telegram
+- Message your agents from Telegram. Create a bot with @BotFather, set `TELEGRAM_BOT_TOKEN` in the daemon environment and restart, then turn it on in **Connectors → Telegram**. OpenAg checks Telegram for new messages itself (outbound only), so no tunnel or public address is needed. It is off by default.
+- Only text from private chats with Telegram user ids you list reaches OpenAg. An empty list allows nobody. Groups, channels, other people and edited messages are ignored without a reply; photos, voice notes and files get a short "text only" note.
+- Messages arrive in one conversation of your choice, by default the same one as pings and the brief, marked [Telegram], and go through the same permission checks as the desk. Agents see the earlier conversation, so follow-up questions work.
+- Replies to your Telegram messages come back in the same chat as plain text, split when long. Desk conversations are never sent to Telegram.
+- Approvals are never decided in Telegram. It only says "Waiting for your decision in the OpenAg desk."
+- The token stays in the daemon environment only: it never enters the database, settings, logs or agent processes. A restart neither replays nor loses messages.
+- Telegram does not end-to-end encrypt bot chats, so Telegram can read these messages.
+
 ## 0.8.0
 
 ### History search

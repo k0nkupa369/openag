@@ -126,6 +126,21 @@ export const AppsSchema = z.object({
 });
 
 /**
+ * Telegram channel (telegram.ts). The bot token is env-only (`TELEGRAM_BOT_TOKEN`). `allowedUserIds` is a hard allow-list of
+ * numeric Telegram user ids: empty = nobody. `conversationId` empty = the delivery conversation (`deliveryRoom`, else the default bot's direct chat).
+ * Owner/Full-only (it decides who can talk to the bots from outside).
+ */
+export const TelegramSchema = z.object({
+  enabled: z.boolean().default(false),
+  allowedUserIds: z
+    .array(z.string().regex(/^[1-9][0-9]{0,14}$/, "user ids are numeric, e.g. 123456789"))
+    .max(20)
+    .refine((a) => new Set(a).size === a.length, "user ids must be unique")
+    .default([]),
+  conversationId: z.union([z.literal(""), z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, "invalid conversation id")]).default(""),
+});
+
+/**
  * Slack channel (slack.ts). Tokens are env-only. `allowedUsers` is a hard allow-list of Slack user ids: empty = nobody.
  * Owner-only (it decides who can talk to the bots from outside).
  */
@@ -197,6 +212,7 @@ export const KNOWN_SETTINGS = {
   limits: LimitsSchema,
   rtc: RtcSchema,
   slack: SlackSchema,
+  telegram: TelegramSchema,
   apps: AppsSchema,
   computer: ComputerSchema,
   reflection: ReflectionSchema,
@@ -219,6 +235,7 @@ export type Reflection = z.infer<typeof ReflectionSchema>;
 export type ComputerSetting = z.infer<typeof ComputerSchema>;
 export type AppsSetting = z.infer<typeof AppsSchema>;
 export type SlackSetting = z.infer<typeof SlackSchema>;
+export type TelegramSetting = z.infer<typeof TelegramSchema>;
 export type BackupSetting = z.infer<typeof BackupSchema>;
 export type LimitsSetting = z.infer<typeof LimitsSchema>;
 export type RtcSetting = z.infer<typeof RtcSchema>;
@@ -234,6 +251,7 @@ export interface Settings {
   limits: LimitsSetting;
   rtc: RtcSetting;
   slack: SlackSetting;
+  telegram: TelegramSetting;
   apps: AppsSetting;
   computer: ComputerSetting;
   reflection: Reflection;
@@ -303,6 +321,7 @@ export function listSettings(db: Db): Settings {
     limits: getSetting(db, "limits"),
     rtc: getSetting(db, "rtc"),
     slack: getSetting(db, "slack"),
+    telegram: getSetting(db, "telegram"),
     apps: getSetting(db, "apps"),
     computer: getSetting(db, "computer"),
     reflection: getSetting(db, "reflection"),

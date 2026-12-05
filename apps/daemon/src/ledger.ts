@@ -116,6 +116,7 @@ export function createLedger(db: Db, redactor: Redactor = getDefaultRedactor()):
     list(roomId, { afterId = 0, limit = 500 } = {}) {
       return (listStmt.all(roomId, afterId, limit) as EventRow[]).map(toEvent);
     },
+    // Telegram turns (the owner's allow-listed private chats) stay in the conversation; Slack and other sourced turns do not.
     conversationHistory({roomId,botId,messageId,throughId,afterId=0}) {
       const anchor=throughId??(db.prepare('SELECT coalesce(max(id),0) id FROM events WHERE room_id=?').get(roomId) as {id:number}).id;
       if(!Number.isSafeInteger(anchor)||anchor<0||!Number.isSafeInteger(afterId)||afterId<0)throw Error('Invalid conversation history boundary.');
@@ -124,9 +125,9 @@ export function createLedger(db: Db, redactor: Redactor = getDefaultRedactor()):
       // The numeric index narrows candidates; the original equality retains legacy coercion.
       const where=`e.room_id=? AND e.id<=? AND e.id>? AND e.type IN ('message','bot_output') AND (
         (e.type='message' AND e.id<? AND EXISTS(SELECT 1 FROM turns t WHERE t.room_id=e.room_id AND t.bot_id=? AND CAST(json_extract(t.state_json,'$.messageId') AS NUMERIC)=e.id AND json_extract(t.state_json,'$.messageId')=e.id
-          AND coalesce(json_extract(t.state_json,'$.isolated'),0)=0 AND coalesce(json_extract(t.state_json,'$.noIndex'),0)=0 AND json_extract(t.state_json,'$.source') IS NULL))
+          AND coalesce(json_extract(t.state_json,'$.isolated'),0)=0 AND (coalesce(json_extract(t.state_json,'$.noIndex'),0)=0 AND json_extract(t.state_json,'$.source') IS NULL OR json_extract(t.state_json,'$.source')='telegram' OR json_extract(t.state_json,'$.source') LIKE 'telegram:%')))
         OR (e.type='bot_output' AND e.actor=? AND EXISTS(SELECT 1 FROM turns t WHERE t.id=json_extract(e.payload_json,'$.turnId') AND t.room_id=e.room_id AND t.bot_id=? AND t.status IN ('finished','incomplete')
-          AND json_extract(t.state_json,'$.messageId')<? AND json_extract(t.state_json,'$.messageId')>? AND coalesce(json_extract(t.state_json,'$.isolated'),0)=0 AND coalesce(json_extract(t.state_json,'$.noIndex'),0)=0 AND json_extract(t.state_json,'$.source') IS NULL))
+          AND json_extract(t.state_json,'$.messageId')<? AND json_extract(t.state_json,'$.messageId')>? AND coalesce(json_extract(t.state_json,'$.isolated'),0)=0 AND (coalesce(json_extract(t.state_json,'$.noIndex'),0)=0 AND json_extract(t.state_json,'$.source') IS NULL OR json_extract(t.state_json,'$.source')='telegram' OR json_extract(t.state_json,'$.source') LIKE 'telegram:%')))
         OR (e.type='message' AND e.id<? AND EXISTS(SELECT 1 FROM agent_requests a WHERE a.origin_room_id=e.room_id AND a.initiator_bot_id=? AND a.kind='mention' AND (a.origin_message_id=e.id OR a.id=json_extract(e.payload_json,'$.agentRequestId'))))
       )`;
       const args=[roomId,anchor,afterId,messageId,botId,botId,botId,messageId,afterId,messageId,botId];

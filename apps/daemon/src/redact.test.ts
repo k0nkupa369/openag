@@ -7,6 +7,7 @@ const sk = "sk-" + "a".repeat(30);
 const ghp = "ghp_" + "B1".repeat(15);
 const pat = "github_pat_" + "C".repeat(45);
 const slack = "xoxb-" + "1234567890-abc";
+const telegram = "123456789:" + "AAExampleTokenForTests_abcdefghij12";
 const aws = "AKIA" + "ABCDEFGHIJKLMNOP";
 const jwt = "eyJ" + "abcdefgh" + "." + "ijklmnop" + "." + "qrstuvwx";
 const pem = "-----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAKj\n-----END RSA PRIVATE KEY-----";
@@ -19,6 +20,7 @@ describe("patterns", () => {
     ["github-token", ghp],
     ["github-token", pat],
     ["slack-token", slack],
+    ["telegram-token", telegram],
     ["aws-key", aws],
     ["jwt", jwt],
     ["device-token", "oag_" + "Q".repeat(43)],

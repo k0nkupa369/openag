@@ -46,7 +46,7 @@ describe("readiness", () => {
     expect(item(r, "backup").done).toBe(false);
     expect(item(r, "bots").done).toBe(false);
     expect(item(r, "defaultBot").done).toBe(false); // created on the first service start
-    expect(r.items.filter((i) => !i.required).map((i) => i.id)).toEqual(["keepawake", "slack", "webrtc"]);
+    expect(r.items.filter((i) => !i.required).map((i) => i.id)).toEqual(["keepawake", "slack", "telegram", "webrtc"]);
   });
 
   test("items flip with the real state: bots, push topic, backup, liveness, device", async () => {

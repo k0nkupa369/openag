@@ -63,6 +63,8 @@ import type { AutomationRun, WorkQuestion, ConversationRequest,
   RouterStrategy,
   SlackSettings,
   SlackStatus,
+  TelegramSettings,
+  TelegramStatus,
   RtcInvite,
   RtcSettings,
   RtcStatus,
@@ -317,6 +319,10 @@ export interface Api {
   getSlackStatus(): Promise<SlackStatus>;
   /** Owner only (403 ApiError for a device). 400 ApiError with the daemon's message for invalid ids. Settings are saved via the settings API. */
   putSlack(value: SlackSettings): Promise<{ key: string; value: unknown }>;
+  /** Telegram channel status (any device; no user ids for a Limited device). */
+  getTelegramStatus(): Promise<TelegramStatus>;
+  /** Owner/Full only (403 ApiError for a Limited device). 400 ApiError with the daemon's message for invalid ids. */
+  putTelegram(value: TelegramSettings): Promise<{ key: string; value: unknown }>;
   getRtcStatus(): Promise<RtcStatus>;
   createRtcInvite(): Promise<RtcInvite>;
   generateRtcTopic(): Promise<{ rtc: RtcSettings }>;
@@ -638,6 +644,8 @@ export function createApi(
     setRoomRouter: (roomId, strategy) => request("PUT", `${roomPath(roomId)}/router`, { strategy }),
     getSlackStatus: () => request("GET", "/slack"),
     putSlack: (value) => request("PUT", "/settings/slack", value),
+    getTelegramStatus: () => request("GET", "/telegram/status"),
+    putTelegram: (value) => request("PUT", "/settings/telegram", value),
     getRtcStatus: () => request("GET", "/rtc"),
     createRtcInvite: () => request("POST", "/rtc/invite"),
     generateRtcTopic: () => request("POST", "/rtc/topic"),

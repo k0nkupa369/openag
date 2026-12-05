@@ -1,6 +1,6 @@
 # Release 0.9: Telegram channel
 
-Status: draft specification, 25 November 2026. It describes desired behavior and claims no implementation or acceptance. External publication is pending: no issue tracker or triage vocabulary is configured for this repo, and `origin` is public.
+Status: implemented on branch `claude/release-0.9-telegram` (PR #110) with controlled tests and a live journey on 5 December 2026 (see [telegram.md](../notes/telegram.md#live-acceptance-5-dec-2026)). Written 25 November 2026 as a draft specification. External publication is pending: no issue tracker or triage vocabulary is configured for this repo, and `origin` is public.
 
 Idea drawn from OpenClaw and Hermes Agent, where everyday use goes through chat apps. The OpenAg Slack channel ([slack.md](../notes/slack.md)) is the local pattern to follow.
 

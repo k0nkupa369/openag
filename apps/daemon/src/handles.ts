@@ -6,7 +6,7 @@ import { getBot, type Bot } from "./rooms.js";
 // Mentions match `@[A-Za-z0-9][A-Za-z0-9_-]*`, so a handle must stay inside that alphabet to be addressable.
 export const HANDLE_PATTERN = /^[a-z0-9][a-z0-9_-]{0,47}$/;
 // Ledger actors share the handle namespace; collisions would misattribute bot messages.
-export const RESERVED_HANDLES: ReadonlySet<string> = new Set(["everyone", "user", "slack", "owner", "primary", "daemon", "scheduler", "system", "poll", "constructor", "prototype"]);
+export const RESERVED_HANDLES: ReadonlySet<string> = new Set(["everyone", "user", "slack", "telegram", "owner", "primary", "daemon", "scheduler", "system", "poll", "constructor", "prototype"]);
 
 export class HandleError extends Error {
   constructor(message: string, readonly status: 400 | 404 | 409 = 400) {

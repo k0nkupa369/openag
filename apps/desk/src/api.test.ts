@@ -485,3 +485,31 @@ describe("createApi operations", () => {
     expect((err as ApiError).message).toBe("disk full");
   });
 });
+
+describe("createApi telegram", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("GETs /telegram/status with Bearer auth", async () => {
+    const fetchMock = vi.fn(async () => respond(200, { configured: true, enabled: false, connected: false, botUsername: null, lastReceivedAt: null, lastError: null, destination: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await createApi(TOKEN, () => {}).getTelegramStatus();
+    const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe("/telegram/status");
+    expect(init.method).toBe("GET");
+    expect((init.headers as Record<string, string>).authorization).toBe(`Bearer ${TOKEN}`);
+    expect(res.configured).toBe(true);
+  });
+
+  it("PUTs the telegram setting as JSON to /settings/telegram", async () => {
+    const fetchMock = vi.fn(async () => respond(200, { key: "telegram", value: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+    const value = { enabled: true, allowedUserIds: ["123456789"], conversationId: "" };
+    await createApi(TOKEN, () => {}).putTelegram(value);
+    const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe("/settings/telegram");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body as string)).toEqual(value);
+  });
+});

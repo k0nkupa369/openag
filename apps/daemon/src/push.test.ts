@@ -76,6 +76,14 @@ describe("push disabled or unconfigured", () => {
 });
 
 describe("approval source", () => {
+  test("an approval raised from Telegram says so in the push text (no user id)", async () => {
+    configure();
+    await pusher().notifyApproval({ actor: "boss", payload: { approvalId: "ap-t", toolName: "shell_exec", source: "telegram:123456789" } });
+    const text = JSON.stringify(sent().body);
+    expect(text).toContain("(from Telegram)");
+    expect(text).not.toContain("123456789");
+  });
+
   test("an approval raised from Slack says so in the push text (no user id)", async () => {
     configure();
     await pusher().notifyApproval({ actor: "boss", payload: { approvalId: "ap-s", toolName: "shell_exec", source: "slack:U0000ALICE1" } });

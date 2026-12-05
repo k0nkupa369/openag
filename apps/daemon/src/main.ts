@@ -39,6 +39,7 @@ import { createRoomRouter } from "./router.js";
 import { createIngress } from "./ingress.js";
 import { handleIndex } from "./handles.js";
 import { createSlackChannel } from "./slack.js";
+import { createTelegramChannel } from "./telegram.js";
 import { createBackups, registerBackups } from "./backup.js";
 import { createOps, registerOps } from "./ops.js";
 import { createReadiness } from "./readiness.js";
@@ -262,6 +263,8 @@ agentManagement=createAgentManagement({db,ledger,models:botModels,skills,withIdl
 const roomRouter = createRoomRouter({ db, catalogue: botModels.catalogue });
 const slack = createSlackChannel({ db, ledger, ingress: createIngress({ ledger, dispatch: runner.dispatch, router: roomRouter, handles: () => handleIndex(db) }) });
 slack.reload();
+const telegram = createTelegramChannel({ db, ledger, ingress: createIngress({ ledger, dispatch: runner.dispatch, router: roomRouter, handles: () => handleIndex(db) }) });
+telegram.reload();
 const rtcRef: { current?: RtcService } = {};
 if (process.env.OPENAG_RTC_TURN_SECRET) getDefaultRedactor().addSecret(process.env.OPENAG_RTC_TURN_SECRET);
 const rtcTopic = getSetting(db, "rtc").topic;
@@ -298,6 +301,7 @@ const app = createGateway({
   apps,
   router: roomRouter,
   slack,
+  telegram,
   backups,
   ops,
   readiness,
@@ -373,6 +377,7 @@ async function stop(): Promise<void> {
     stopOwnerAccess();
     detachStream();
     slack.stop();
+    telegram.stop();
     rtcRef.current?.stop();
     detachView();
     takeover.dispose();

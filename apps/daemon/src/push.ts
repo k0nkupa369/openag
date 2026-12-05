@@ -171,7 +171,7 @@ export function createPusher(deps: PusherDeps): Pusher {
           const turn=db.prepare('SELECT state_json FROM turns WHERE id=? AND room_id=? AND bot_id=?').get(payload.turnId,e.roomId,e.actor) as {state_json:string}|undefined;
           if(!turn)return;
           const state=JSON.parse(turn.state_json);
-          if(state.unattended||state.isolated||(state.source&&state.source!=='slack'&&!state.source.startsWith('slack:'))||state.delegatedBy||state.agentRequestId)return;
+          if(state.unattended||state.isolated||(state.source&&state.source!=='slack'&&!state.source.startsWith('slack:')&&state.source!=='telegram'&&!state.source.startsWith('telegram:'))||state.delegatedBy||state.agentRequestId)return;
           const last=db.prepare("SELECT max(id) id FROM events WHERE room_id=? AND actor=? AND type='bot_output' AND json_extract(payload_json,'$.turnId')=?").get(e.roomId,e.actor,payload.turnId) as {id:number|null};
           if(!last.id)return;
           id=last.id;
@@ -218,7 +218,7 @@ export function createPusher(deps: PusherDeps): Pusher {
         if (!admit(false)) return;
         const bot = nameOr(e.actor, "an agent");
         const tool = nameOr(payload.toolName, "a tool");
-        const via = typeof payload.source === "string" && payload.source.startsWith("slack") ? " (from Slack)" : "";
+        const via = typeof payload.source === "string" ? (payload.source.startsWith("slack") ? " (from Slack)" : payload.source.startsWith("telegram") ? " (from Telegram)" : "") : "";
         await send(`Approval needed: ${bot} wants ${tool}${via}. Open their conversation in OpenAg.`, 4, s, approvalId !== null ? `#/approvals/${encodeURIComponent(approvalId)}` : roomLink(e.roomId), approvalId !== null ? `approval:${approvalId}` : undefined);
       } catch {
         /* a failed push never reaches the ledger or the turn */

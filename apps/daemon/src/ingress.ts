@@ -5,7 +5,7 @@ import type { Room } from "./rooms.js";
 import type { RoomRouter } from "./router.js";
 
 /**
- * The one way a user message enters a room (desk, Slack, ...): append it to the ledger, resolve the target bots
+ * The one way a user message enters a room (desk, Slack, Telegram, ...): append it to the ledger, resolve the target bots
  * (@mention, @everyone, the room's router for an unaddressed message, else the lead), record the route and dispatch the
  * turns without waiting for them.
  */
