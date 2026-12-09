@@ -32,6 +32,22 @@ GitHub polling keeps its existing persisted cursor, ETag, eligibility and backof
 
 The desk shows diagnostic reason/phase, Scheduled and Observed times and “Not started”; execution links appear only when actual evidence exists. Historical execution rows and paging sequences survive migration unchanged.
 
+## Templates (release 0.10)
+
+A template is a named, parameterised automation that only fills the create form. Source: `apps/daemon/src/automation-templates.ts`, desk `AutomationTemplates.tsx`.
+
+- **Shape:** versioned JSON (`templateVersion: 1`) with `name`, `description`, `trigger`, `prompt`, `placeholders` and `suggested`. Unknown fields are refused.
+  - `trigger` is `cron` (`scheduleCron`, `outputMode`) or `github_poll` (`pollEveryMinutes`, `events`, and `repository`, which names the placeholder that fills the polled repository). Webhook, GitHub event and Slack triggers have no templates because they carry secrets and setup steps.
+  - Placeholders are `{{key}}` markers in the prompt. Each one is declared with a label, a kind (`text` or `repository`) and `required` (default true), and every declared placeholder must be used. An empty optional placeholder becomes empty text.
+  - `suggested.allowApprovals` is a default the owner can change. Polling templates can't suggest approvals.
+  - A template has no conversation, agent, secret, token or id.
+- **Gallery:** Automations → Templates lists the built-ins: daily inbox summary, weekly topic digest, evening reminder check, weekly review of open work and repository activity. The prompts are written for unattended runs and read and summarise only.
+- **Use:** choosing a template opens the normal create form filled in. Placeholders appear as labelled fields above the prompt, and the owner still chooses the agent or conversation (and the GitHub token for polling). Nothing is created until Save. Saving is refused while a marker is unfilled. The daemon refuses one too (`prompt still contains a {{placeholder}}`) on create and whenever a prompt is changed, so the API can't skip the check. A stored prompt is not re-checked: an older automation whose prompt holds literal `{{text}}` can still be paused or edited, and only a new prompt must be free of markers.
+- **Import:** Templates → Import file… sends the file text to `POST /automations/templates/validate` (owner/Full, 64 KB cap). An invalid file gets one specific error and fills nothing. A valid file only fills the form; importing never creates or runs anything. There is no fetching from a URL.
+- **Export:** a cron or GitHub polling automation's actions menu has Export as template (owner/Full, `GET /automations/:id/template`). It downloads the name, trigger, prompt and approval flag, passed through the redactor. It leaves out the conversation, agent, ids, time zone, the poll token and repository, and run history. A polling export declares a `repository` placeholder. An automation whose prompt holds literal `{{text}}` can't be exported (400), because it wouldn't be a valid template. A file saved with a UTF-8 byte-order mark is accepted.
+- **Access:** `GET /automations/templates` is open to any device. Limited devices can browse the gallery but get no Use, Import or Export.
+- **Default bot:** `propose_automation` create accepts `template` (a built-in cron template id) with `templateValues` for its placeholders. Fields the bot gives win. The stored proposal is still the complete automation, so the approval card and stale check are unchanged.
+
 ## Verification — 1 November 2026
 
 No unit tests or Jest were run, directly or through scripts/hooks. Existing affected test fixtures/assertions were adjusted for truthful start results and the new view/outcome contract; they were not executed. The desk build typechecked its included test sources only.

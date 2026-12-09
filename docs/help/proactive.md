@@ -1,4 +1,4 @@
-# Proactive features and automations
+# Proactive features
 
 ## Unread conversations and notifications
 
@@ -18,30 +18,13 @@ The existing wake filter chooses silence, digest or ping and applies repeat supp
 
 openag_status reports whether heartbeat, reflection and the brief are enabled, not selected-service coverage, scheduler firing, provider acceptance or notification delivery; it never exposes push configuration or tokens. Use Settings, Proactive, History for checking evidence. openag_capabilities distinguishes disabled push, missing topic and configured service without probing, exposing the topic or sending a test. notify_user remains an external action requiring approval and is rate limited. Configuration and local delivery do not establish phone receipt.
 
-Automations has schedules and supported external triggers. Cron is five-field with a minimum interval and overlap safeguards. Webhook-style events are verified before processing. GitHub polling uses outbound requests; Slack and webhook integrations have their own setup and restrictions. Triggered runs are unattended and generally isolated; they do not acquire action authority from event text.
+Automations, templates and standing responsibilities are in the `automations` help topic.
 
 The default bot can propose automation, schedule, brief, reflection and message destination changes as cards you accept in the conversation; see the `proposals` help topic.
 
 Web Push sends the same short, end-to-end encrypted messages to the installed desk. The owner or a Full device turns on "Web Push for this OpenAg" in Settings → Proactive → Notifications with a mailto: or https: contact. On each device, Turn on for this device asks the browser for permission. It needs HTTPS (for example Tailscale Serve) or the same computer; iPhone and iPad need the Home Screen app. A click opens the approval or conversation. Removing a device stops its notifications; ntfy keeps working alongside it.
 
-Automation history separates execution from scheduling diagnostics. Missed means supported scheduled opportunities passed without recorded admission; Skipped explains a known busy restriction; Start failed explains a setup/admission failure; Coverage gap means past coverage is uncertain. Diagnostics show scheduled/observed times and Not started, without a turn or Work. They do not send new alerts or imply that the task was investigated. See docs/notes/automations/README.md for the authoritative behavior and limits.
-
-Cron tracking begins at upgrade or activation. Restart records overdue gaps without catch-up, and schedule edits never project into the past. Repeated recovery never sends another copy.
-
-Standing responsibilities are separate from scheduled automations and explicit Work. In Automations, the Responsibilities tab lets the owner review exact sender/topic, permitted source resource, investigator, question and destination. Saving leaves it paused; enabling and edits require owner access and a current revision. Limited devices cannot change it. Editing pauses it for another review.
-
-Automatic investigations use an approved source binding. The normal daemon has no live investigation source in this release: Outlook is unavailable, and synthetic acceptance does not connect an account. API/Ollama have the scoped investigation path; ACP investigations are unsupported and never fall back to unrestricted CLI tools. Ordinary ACP chat is unchanged.
-
-Within that path, investigations can perform only curated approved reads. They receive no unrelated bot memory, vector recall, skills or conversation history. They cannot create Work, ask for action approval, delegate, send mail, create a provider draft or write memory. Proposed findings and replies are retained with source references and observation times. A suggested reply stays unsent. Missing access, records, stale evidence, execution limits and interruption do not certify business completion.
-
-Pause, scope edits or source revocation block further reads and unpublished results. Interrupted investigations do not restart automatically. Findings open from a notice, morning brief or Investigation history. Raw investigation execution rooms are private; use those guarded views for inspection. The brief rechecks scope before showing queued result links. Stable event and result identities prevent duplicate attempts and local wake delivery; phone receipt remains unconfirmed. Previously delivered content cannot be recalled by pausing. See docs/notes/responsibilities.md for bounds and recovery details.
 A failed reflection run can mean its model turn was interrupted, including by the watchdog. It does not mean a successful check found nothing to propose. See the [reflection guide](../notes/reflection.md).
-
-Automations opens its Automations tab. New automation is in the page header; agent choices show avatars. Creation and saves show a toast, with counts below the list. Each row has an enabled switch and actions for Edit, History, Run now, webhook secret rotation and Delete. Delete and rotation require confirmation. Creating, editing, deleting and webhook secret rotation need the owner or a full-access device; limited devices can view automations, their history and use Run now. History shows recorded runs; Responsibilities has its own tab. See [Settings layout](../notes/settings-polish.md).
-
-Scheduled automations show the effective time zone (inherited from the daemon unless set) and next run before saving; paused schedules have none, and invalid timing blocks saving. For Post in the room, choose an agent's direct conversation or a room and its current lead. The agent is saved; later lead changes do not change it. Existing assignments remain until the destination changes. Notify when needed uses the selected agent and notification filter; it may remain silent. See docs/notes/desk-part3c-ux.md.
-
-Automations opens from Workspace navigation. History links open one automation or run without running it; an unknown ID shows not found. Proactive tabs restore through their address, and switching tabs preserves drafts.
 
 Push also sends one minimal notice per new integration response request (shared hourly cap); answer it in the chat. Provider forms and links stay in the desk. See [provider input](../notes/mcp-lifecycle.md#needs-you-server-input).
 

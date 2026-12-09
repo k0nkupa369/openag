@@ -3,7 +3,7 @@ import { hrefFor, replaceRoute, type Route, type AutomationTab } from "../route"
 import { useUnsavedChanges } from "../unsaved-changes";
 import { Alert, AlertDescription } from "./ui/alert";
 import { SettingsHeader } from "./SettingsLayout";
-import { MoreHorizontal, Plus, RefreshCw } from "lucide-react";
+import { LayoutTemplate, MoreHorizontal, Plus, RefreshCw } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -26,8 +26,9 @@ import { toast } from "sonner";
 import { Toaster } from "./ui/sonner";
 import { openDirectChat } from "../directChat";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { AutomationTemplates, fillPrompt, unfilledKeys } from "./AutomationTemplates";
 import { messageOf, type Api } from "../api";
-import type { Automation, AutomationInput, SchedulePreview, BotInfo, Room, TriggerKind, Verdict } from "../types";
+import type { Automation, AutomationInput, AutomationTemplate, SchedulePreview, BotInfo, Room, TriggerKind, Verdict } from "../types";
 
 const CUSTOM = "custom";
 const PRESETS = [
@@ -111,6 +112,11 @@ interface Form {
   allowTools: boolean;
   allowApprovals: boolean;
   enabled: boolean;
+  /** Set when the form was opened from a template: its placeholders and the values typed for them. */
+  placeholders?: AutomationTemplate["placeholders"];
+  /** github_poll templates: the placeholder that the Repository field fills. */
+  repositoryKey?: string;
+  values?: Record<string, string>;
 }
 
 /** The one-time secret box. Lives only in component state until dismissed. */
@@ -179,7 +185,8 @@ function fullHookUrl(slug: string): string {
   return `${window.location.origin}/hooks/${slug}`;
 }
 
-export function AutomationsPanel({ api, route }: { api: Api; route?: Extract<Route, {kind: "automations"}> }) {
+export function AutomationsPanel({ api, route, canManage = true }: { api: Api; route?: Extract<Route, {kind: "automations"}>; canManage?: boolean }) {
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const {subscribe}=useStream();
   const tab = route?.tab ?? "automations", historyFor = route?.automationId;
   const selectTab = (tab: AutomationTab, automationId?: string, runId?: string) => { window.location.hash = hrefFor({kind: "automations", tab, automationId, runId}); };
@@ -287,6 +294,23 @@ export function AutomationsPanel({ api, route }: { api: Api; route?: Extract<Rou
     });
   }
 
+  function openFromTemplate(t: AutomationTemplate) {
+    setGalleryOpen(false);
+    openNew();
+    const cron = t.trigger.kind === "cron" ? t.trigger : null, poll = t.trigger.kind === "github_poll" ? t.trigger : null;
+    setForm(current => current && {
+      ...current,
+      name: t.name,
+      triggerKind: t.trigger.kind,
+      ...(cron ? { preset: PRESETS.some(p => p.cron === cron.scheduleCron) ? cron.scheduleCron : CUSTOM, customCron: cron.scheduleCron, outputMode: cron.outputMode } : {}),
+      ...(poll ? { pollEvery: poll.pollEveryMinutes, pollEvents: poll.events, repositoryKey: poll.repository } : {}),
+      prompt: t.prompt,
+      allowApprovals: t.trigger.kind === "cron" && t.suggested.allowApprovals,
+      placeholders: t.placeholders,
+      values: {},
+    });
+  }
+
   function openEdit(a: Automation) {
     editorAction.current = a.id;
     setFormError(null);
@@ -364,6 +388,14 @@ export function AutomationsPanel({ api, route }: { api: Api; route?: Extract<Rou
   async function save() {
     if (!form || submitting.current) return;
     if (form.triggerKind === "cron" && !currentPreview?.value) { setFormError("Check the schedule preview before saving."); return; }
+    const values = { ...form.values, ...(form.repositoryKey ? { [form.repositoryKey]: form.pollRepo } : {}) };
+    const prompt = fillPrompt(form.prompt, values, form.placeholders?.filter(p => !p.required).map(p => p.key));
+    const left = unfilledKeys(prompt);
+    if (left.length) {
+      const label = form.placeholders?.find(p => p.key === left[0])?.label;
+      setFormError(label ? `Fill in ${label} before saving.` : `The prompt still contains {{${left[0]}}}. Replace it before saving.`);
+      return;
+    }
     // The typed secret and token never outlive the submit, whatever the outcome.
     const secret = form.secret;
     const token = form.pollToken;
@@ -379,7 +411,7 @@ export function AutomationsPanel({ api, route }: { api: Api; route?: Extract<Rou
       const shared = {
         name: form.name,
         botId: form.botId,
-        prompt: form.prompt,
+        prompt,
         pollRepo: repo,
         pollEveryMinutes: form.pollEvery,
         hookEvents: form.pollEvents,
@@ -413,7 +445,7 @@ export function AutomationsPanel({ api, route }: { api: Api; route?: Extract<Rou
     const base = {
       name: form.name,
       botId: form.botId,
-      prompt: form.prompt,
+      prompt,
       enabled: form.enabled,
     };
     let input: AutomationInput;
@@ -453,6 +485,22 @@ export function AutomationsPanel({ api, route }: { api: Api; route?: Extract<Rou
     try {
       const { automation } = await api.updateAutomation(a.id, { enabled });
       setAutomations((list) => list.map((x) => (x.id === a.id ? automation : x)));
+    } catch (err) {
+      setRowError(messageOf(err));
+    }
+  }
+
+  async function exportTemplate(a: Automation) {
+    try {
+      const { template } = await api.exportAutomationTemplate(a.id);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(template, null, 2) + "\n"], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${a.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "automation"}.template.json`;
+      link.click();
+      // Revoking at once can cancel the download in some browsers.
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("Template exported");
     } catch (err) {
       setRowError(messageOf(err));
     }
@@ -531,7 +579,8 @@ export function AutomationsPanel({ api, route }: { api: Api; route?: Extract<Rou
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <SettingsHeader id="automations-title" title="Automations" description="Manage scheduled tasks, event triggers and standing responsibilities." action={<Button ref={newButton} type="button" onClick={openNew} disabled={loading || !!loadError || bots.length === 0 || !!form || !!route?.editId}><Plus data-icon="inline-start" />New automation</Button>} />
+      <SettingsHeader id="automations-title" title="Automations" description="Manage scheduled tasks, event triggers and standing responsibilities." action={<div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setGalleryOpen(true)} disabled={!!form || !!route?.editId}><LayoutTemplate data-icon="inline-start" />Templates</Button><Button ref={newButton} type="button" onClick={openNew} disabled={loading || !!loadError || bots.length === 0 || !!form || !!route?.editId}><Plus data-icon="inline-start" />New automation</Button></div>} />
+      <AutomationTemplates api={api} open={galleryOpen} onOpenChange={setGalleryOpen} canManage={canManage && bots.length > 0} onUse={openFromTemplate} />
       <Toaster position="bottom-right" />
 
       {loadError && (
@@ -582,6 +631,7 @@ export function AutomationsPanel({ api, route }: { api: Api; route?: Extract<Rou
                   <DropdownMenuItem onClick={() => selectTab("history", a.id)}>History</DropdownMenuItem>
                   <DropdownMenuItem disabled={!a.enabled || !!a.runtime?.reason} onClick={() => void runNow(a)}>Run now</DropdownMenuItem>
                   {a.triggerKind === "webhook" && <DropdownMenuItem onClick={() => setConfirmingRotate(a.id)}>Rotate secret…</DropdownMenuItem>}
+                  {canManage && (a.triggerKind === "cron" || a.triggerKind === "github_poll") && <DropdownMenuItem onClick={() => void exportTemplate(a)}>Export as template</DropdownMenuItem>}
                 </DropdownMenuGroup><DropdownMenuSeparator /><DropdownMenuGroup><DropdownMenuItem variant="destructive" onClick={() => setConfirming(a.id)}>Delete…</DropdownMenuItem></DropdownMenuGroup></DropdownMenuContent>
               </DropdownMenu>
             </div>} />}
@@ -616,13 +666,14 @@ export function AutomationsPanel({ api, route }: { api: Api; route?: Extract<Rou
 <SelectField className="w-full"
                 id={field("trigger")}
                 value={form.triggerKind}
-                onValueChange={(value) => setForm({ ...form, triggerKind: value as TriggerKind, secret: "", pollToken: "" })}
+                onValueChange={(value) => setForm({ ...form, triggerKind: value as TriggerKind, secret: "", pollToken: "", ...(value !== "github_poll" ? { repositoryKey: undefined } : {}) })}
               >
                 {TRIGGER_OPTIONS.map((o) => (
                   <SelectItem key={o.kind} value={o.kind}>
                     {o.label}
                   </SelectItem>
                 ))}
+                {!POLL_INTERVALS.some(i => i.minutes === form.pollEvery) && <SelectItem value={String(form.pollEvery)}>Every {form.pollEvery} minutes</SelectItem>}
               </SelectField></Field>
             </>
           ) : (
@@ -705,8 +756,11 @@ export function AutomationsPanel({ api, route }: { api: Api; route?: Extract<Rou
             </SelectField>
           </Field>}
 
+          {form.placeholders?.filter(p => p.key !== form.repositoryKey).map(p => <Field key={p.key}><FieldLabel htmlFor={field(`ph-${p.key}`)}>{p.required ? p.label : `${p.label} (optional)`}</FieldLabel>
+            <Input id={field(`ph-${p.key}`)} value={form.values?.[p.key] ?? ""} aria-required={p.required} onChange={e => setForm({ ...form, values: { ...form.values, [p.key]: e.target.value } })} /></Field>)}
           <Field><FieldLabel htmlFor={field("prompt")}>Prompt</FieldLabel>
-<Textarea id={field("prompt")} rows={4} value={form.prompt} onChange={(e) => setForm({ ...form, prompt: e.target.value })} /></Field>
+<Textarea id={field("prompt")} rows={4} value={form.prompt} aria-describedby={form.placeholders?.length ? field("prompt-note") : undefined} onChange={(e) => setForm({ ...form, prompt: e.target.value })} />
+            {form.placeholders?.length ? <p id={field("prompt-note")} className="text-sm text-muted-foreground">Markers like {"{{topic}}"} are replaced with the fields above when you save.</p> : null}</Field>
 
           {isHookKind(form.triggerKind) && (
             <>

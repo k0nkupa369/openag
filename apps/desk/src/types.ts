@@ -630,6 +630,17 @@ export interface Automation {
 export interface SchedulePreviewInput { scheduleCron: string; tz?: string | null; outputMode: "room" | "wake"; enabled: boolean }
 export interface SchedulePreview { evaluatedAt: number; timezone: string; nextScheduledAt: number | null; state: "scheduled" | "paused" }
 
+/** A template only fills the create form. It never names a conversation, agent, secret or id. */
+export interface AutomationTemplate {
+  templateVersion: 1;
+  name: string;
+  description: string;
+  trigger: { kind: "cron"; scheduleCron: string; outputMode: OutputMode } | { kind: "github_poll"; pollEveryMinutes: number; events: string[]; repository: string };
+  prompt: string;
+  placeholders: { key: string; label: string; kind: "text" | "repository"; required: boolean }[];
+  suggested: { allowApprovals: boolean };
+}
+
 export interface AutomationInput {
   tz?: string | null;
   name: string;

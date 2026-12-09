@@ -177,6 +177,11 @@ const PromptSchema = z
   .string()
   .refine((s) => s.trim().length > 0, "prompt is required")
   .refine((s) => s.length <= PROMPT_MAX, `prompt must be at most ${PROMPT_MAX} characters`);
+/** A template marker left unfilled would run as literal text. Checked when a prompt is written, never on a stored one, so an older
+ * automation whose prompt holds such text can still be paused or edited without touching the prompt. */
+function checkFilled(prompt: string): void {
+  if (/\{\{\s*[A-Za-z0-9_]+\s*\}\}/.test(prompt)) throw new AutomationError("prompt: prompt still contains a {{placeholder}}; fill it in first");
+}
 const TzSchema = z.string().trim().min(1, "tz must be a valid IANA zone");
 const RoomIdSchema = z.string().min(1, "roomId is required");
 const EventsSchema = z.array(z.string().trim()).max(EVENTS_MAX, `at most ${EVENTS_MAX} events`);
@@ -405,6 +410,7 @@ export function createAutomation(db: Db, daemonTz: string, input: unknown, now =
   const parsed = CreateSchema.safeParse(input);
   if (!parsed.success) throw new AutomationError(issueText(parsed.error));
   const f = parsed.data;
+  checkFilled(f.prompt);
   const { outputMode, events, pollRepo, pollEveryMinutes } = checkShape(f, daemonTz);
   const poll = isPoll(f.triggerKind);
   if (!poll && f.pollToken !== undefined) throw new AutomationError("pollToken only applies to github_poll triggers");
@@ -483,6 +489,7 @@ export function updateAutomation(
   if (!parsedPatch.success) throw new AutomationError(issueText(parsedPatch.error));
   const { secret, pollToken, ...rest } = parsedPatch.data;
   const defined = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+  if (typeof defined.prompt === "string" && defined.prompt !== existing.prompt) checkFilled(defined.prompt);
   const parsed = CreateSchema.omit({ secret: true, pollToken: true }).safeParse({ ...fieldsOf(existing), ...defined });
   if (!parsed.success) throw new AutomationError(issueText(parsed.error));
   const f = parsed.data;

@@ -2,6 +2,16 @@
 
 All notable changes to OpenAg are recorded here. Versions follow [Semantic Versioning](https://semver.org); before 1.0, minor versions may change interfaces.
 
+## 0.10.0
+
+### Automation templates
+- **Automations → Templates** offers built-in templates: daily inbox summary, weekly topic digest, evening reminder check, weekly review of open work and repository activity. Choosing one opens the normal create form filled in; placeholders such as the topic become labelled fields, and nothing is created until you save.
+- Saving is refused while a placeholder is still empty, in the desk and in the daemon.
+- Import a template file (it only fills the form) and export a scheduled or GitHub polling automation as a template. Exports leave out the conversation, agent, ids, time zone, poll token and repository, and run history.
+- Limited devices can browse templates but not create from, import or export them.
+- The default bot can start an automation proposal from a built-in template.
+- Help: automations now have their own help topic.
+
 ## 0.9.0
 
 ### Telegram

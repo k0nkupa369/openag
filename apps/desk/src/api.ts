@@ -24,6 +24,7 @@ import type { AutomationRun, WorkQuestion, ConversationRequest,
   BriefResult,
   DigestItem,
   Automation,
+  AutomationTemplate,
   AutomationInput,
   CreateAutomationResult,
   PushStatus,
@@ -213,6 +214,11 @@ export interface Api {
   responsibilityHistory(id:string):Promise<{investigations:Investigation[]}>;
   previewAutomationSchedule(input: SchedulePreviewInput, signal?: AbortSignal): Promise<SchedulePreview>;
   listAutomations(): Promise<{ automations: Automation[] }>;
+  listAutomationTemplates(): Promise<{ templates: { id: string; template: AutomationTemplate }[] }>;
+  /** Owner/Full only. Parses a template file's text; an invalid file rejects with the daemon's specific error. */
+  validateAutomationTemplate(text: string): Promise<{ template: AutomationTemplate }>;
+  /** Owner/Full only. Cron and GitHub polling automations, with private fields left out. */
+  exportAutomationTemplate(id: string): Promise<{ template: AutomationTemplate }>;
   /** `secret` in the result is present only for a generated webhook secret, shown once. A github_poll create never returns a token. */
   createAutomation(input: AutomationInput): Promise<CreateAutomationResult>;
   /** Partial update. Never returns a secret. Validation errors come back as ApiError with the daemon's message. */
@@ -572,6 +578,9 @@ export function createApi(
     responsibilityHistory:id=>request('GET','/responsibilities/'+encodeURIComponent(id)+'/history'),
     previewAutomationSchedule: (input, signal) => { const query = new URLSearchParams({scheduleCron: input.scheduleCron, outputMode: input.outputMode, enabled: String(input.enabled)}); if (input.tz) query.set("tz", input.tz); return request("GET", "/automations/schedule-preview?" + query, undefined, true, signal); },
     listAutomations: () => request("GET", "/automations"),
+    listAutomationTemplates: () => request("GET", "/automations/templates"),
+    validateAutomationTemplate: (text) => request("POST", "/automations/templates/validate", { text }),
+    exportAutomationTemplate: (id) => request("GET", `${automationPath(id)}/template`),
     createAutomation: (input) => request("POST", "/automations", input),
     updateAutomation: (id, patch) => request("PUT", automationPath(id), patch),
     rotateAutomationSecret: (id) => request("POST", `${automationPath(id)}/secret`),

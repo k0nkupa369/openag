@@ -18,6 +18,8 @@ import { PROPOSAL_KINDS } from '../apps/daemon/dist/tools/management.js';
 import { createProactive } from '../apps/daemon/dist/proactive.js';
 import { setSetting } from '../apps/daemon/dist/settings.js';
 import { createWakeFilter } from '../apps/daemon/dist/wake.js';
+import { createAutomationManager } from '../apps/daemon/dist/automations.js';
+import { createScheduler } from '../apps/daemon/dist/scheduler.js';
 import { createSkillCatalogue, saveSkill } from '../apps/daemon/dist/skills.js';
 
 const require = createRequire(import.meta.url);
@@ -437,6 +439,22 @@ export const SCENARIOS = {
     });
   },
 
+  /** Release 0.10 automation templates: gallery, a template filling the create form, a refused import, Limited browse-only. Uses the real daemon routes. */
+  async 'automation-templates'(h) {
+    const limited = (await h.json('/devices', 'POST', { name: 'Limited phone' })).token;
+    const gallery = async page => { await page.getByRole('button', { name: 'Templates' }).click(); await page.getByRole('dialog', { name: 'Automation templates' }).getByText('Weekly topic digest').waitFor({ timeout: 5000 }); };
+    await h.capture('automation-templates', 'gallery', '#/automations', { act: gallery, check: async page => { const d = page.getByRole('dialog', { name: 'Automation templates' }); assert.equal(await d.getByRole('button', { name: /^Use template:/ }).count(), 5, 'five built-ins'); assert.ok(await d.getByRole('button', { name: 'Import file…' }).isVisible(), 'import shown'); assert.ok(await d.getByText('Mondays at 09:00').isVisible(), 'schedule label'); } });
+    await h.capture('automation-templates', 'form-filled', '#/automations', {
+      act: async page => { await gallery(page); await page.getByRole('button', { name: 'Use template: Weekly topic digest' }).click(); await page.getByLabel('Topic', { exact: true }).waitFor({ timeout: 5000 }); await page.getByLabel('Topic', { exact: true }).scrollIntoViewIfNeeded(); },
+      check: async page => { assert.equal(await page.getByLabel('Name').inputValue(), 'Weekly topic digest'); assert.match(await page.getByLabel('Prompt').inputValue(), /\{\{topic\}\}/); assert.ok(await page.getByText('are replaced with the fields above when you save', { exact: false }).isVisible(), 'placeholder note'); },
+    });
+    await h.capture('automation-templates', 'import-refused', '#/automations', {
+      act: async page => { await gallery(page); await page.locator('input[type="file"]').setInputFiles({ name: 'bad.template.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ templateVersion: 1, name: 'Bad', trigger: { kind: 'cron', scheduleCron: '0 9 * * 1' }, prompt: 'About {{subject}}.' })) }); await page.getByText('Could not import', { exact: false }).waitFor({ timeout: 5000 }); },
+      check: async page => { assert.ok(await page.getByText('prompt: uses {{subject}}, which is not declared', { exact: false }).isVisible(), 'specific error'); assert.equal(await page.getByLabel('Name').count(), 0, 'form not opened'); },
+    });
+    await h.capture('automation-templates', 'limited-browse', '#/automations', { token: limited, act: gallery, check: async page => { const d = page.getByRole('dialog', { name: 'Automation templates' }); assert.equal(await d.getByRole('button', { name: /^Use template:/ }).count(), 0, 'no Use'); assert.equal(await d.getByRole('button', { name: 'Import file…' }).count(), 0, 'no Import'); assert.ok(await d.getByText('A Full access device is needed to create automations.').isVisible()); } });
+  },
+
   /** OA-459 saved reflection memory (Memories and Reflection) and OA-390 agent avatars (editor, rotation, expression). */
   async 'OA-459'(h) {
     await h.json('/bots/boss/memory', 'PUT', { text: '- Prefers short status updates in the morning.\n- Invoices go to the shared finance inbox.\n- ' + 'A long remembered preference that should wrap without widening the page. '.repeat(3) });
@@ -792,6 +810,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     tools: toExecutors([requestInputTool]),
     mcpInteractions(db, ledger) { return broker = createMcpInteractions(db, ledger, { waitMs: 600000 }); },
     proactive: ({ db, ledger, runner }) => createProactive({ db, ledger, runner, wake: createWakeFilter({ db, ledger, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, connected: () => false }),
+    automations: ({ db, ledger, runner }) => { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; return createAutomationManager({ db, ledger, runner, scheduler: createScheduler(), wake: createWakeFilter({ db, ledger, tz }), tz }); },
     runTurn: async ctx => {
       if (ctx.message.payload.text === 'ASK') { await ctx.callTool('request_input', { prompt: 'Which local option?' }); return; }
       ctx.ledger.append(ctx.room.id, ctx.bot.id, 'bot_output', { turnId: ctx.turnId, text: 'Received the message.' });

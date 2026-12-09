@@ -359,7 +359,7 @@ function Workspace({
       content = <ComputerView api={api} />;
       break;
     case "automations":
-      content = <AutomationsView api={api} route={route} />;
+      content = <AutomationsView api={api} route={route} canManage={identity?.kind === "owner" || identity?.access === "full"} />;
       break;
     case "app-library":
       content = <AppLibraryPage api={api} integrationId={route.integrationId} />;

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AutomationError, getAutomation, previewAutomationChange, type Automation } from "./automations.js";
+import { BUILT_IN_TEMPLATES, builtInTemplate, fillTemplatePrompt } from "./automation-templates.js";
 import { ProposalError, type ManagementDeps, type ProposalKind } from "./management-proposals.js";
 import { getBot, getRoom } from "./rooms.js";
 
@@ -13,6 +14,9 @@ const field = { name: z.string().max(200).optional(), scheduleCron: z.string().m
 export const automationProposalSchema = z.object({
   action: z.enum(["create", "update", "enable", "disable", "delete"]),
   automationId: z.string().min(1).max(80).optional(),
+  /** create only: a built-in cron template to start from. Given fields win; the stored payload is still the full automation. */
+  template: z.string().max(80).optional(),
+  templateValues: z.record(z.string().max(40), z.string().max(400)).optional(),
   ...field,
 }).strict();
 export type AutomationProposalInput = z.infer<typeof automationProposalSchema>;
@@ -50,14 +54,28 @@ function describe(deps: ManagementDeps, action: Action, before: Automation | und
   };
 }
 
+const CRON_TEMPLATES = BUILT_IN_TEMPLATES.filter(t => t.template.trigger.kind === "cron")
+  .map(t => `${t.id} (${t.template.description}${t.template.placeholders.length ? ` Placeholders: ${t.template.placeholders.map(p => p.key).join(", ")}.` : ""})`).join("; ");
+
+/** Fields a built-in template supplies for a create proposal. Unknown or non-cron templates are refused. */
+function fromTemplate(id: string, values: Record<string, string>, given: Record<string, unknown>): Record<string, unknown> {
+  const t = builtInTemplate(id)?.template;
+  if (!t || t.trigger.kind !== "cron" || t.trigger.outputMode !== "room") throw new ProposalError(`unknown template: ${id.slice(0, 80)}`);
+  return { name: t.name, scheduleCron: t.trigger.scheduleCron, allowApprovals: t.suggested.allowApprovals, ...given,
+    prompt: typeof given.prompt === "string" ? given.prompt : fillTemplatePrompt(t.prompt, values, t.placeholders.filter(p => !p.required).map(p => p.key)) };
+}
+
 export const automationProposal: ProposalKind<AutomationProposalInput> = {
   tool: "propose_automation",
   approvalTool: MANAGEMENT_AUTOMATION_TOOL,
   input: automationProposalSchema,
-  description: "Propose a scheduled automation change for the owner to accept: create (name, scheduleCron as 5-field cron, roomId, prompt; optional tz, botId, allowApprovals), update (automationId plus the fields to change), enable, disable or delete (automationId only). Only cron automations that post to a conversation. Nothing changes until the owner or a full-access device accepts the card shown in this conversation; it expires after 24 hours. Never say the change is done. Webhook, GitHub, Slack and polling triggers, devices, permissions, connectors, MCP servers and secrets cannot be proposed.",
+  description: `Propose a scheduled automation change for the owner to accept: create (name, scheduleCron as 5-field cron, roomId, prompt; optional tz, botId, allowApprovals), update (automationId plus the fields to change), enable, disable or delete (automationId only). Only cron automations that post to a conversation. Nothing changes until the owner or a full-access device accepts the card shown in this conversation; it expires after 24 hours. Never say the change is done. Optional for create: template (a built-in id below) with templateValues for its {{placeholders}}; its schedule, name and prompt are used where you give none. Templates: ${CRON_TEMPLATES}. Webhook, GitHub, Slack and polling triggers, devices, permissions, connectors, MCP servers and secrets cannot be proposed.`,
   prepare(deps, ctx, input) {
-    const { action, automationId, ...fields } = input;
-    const given = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
+    const { action, automationId, template, templateValues, ...fields } = input;
+    let given: Record<string, unknown> = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
+    if ((template !== undefined || templateValues !== undefined) && action !== "create") throw new ProposalError("template is only for create");
+    if (template !== undefined) given = fromTemplate(template, templateValues ?? {}, given);
+    else if (templateValues !== undefined) throw new ProposalError("templateValues needs a template");
     let current: Automation | undefined, change: Record<string, unknown> | null, after: Automation;
     try {
       if (action === "create") {

@@ -17,8 +17,8 @@ function Page({ id, title, intro, children }: { id: string; title: string; intro
   );
 }
 
-export function AutomationsView({ api, route }: { api: Api; route?: Extract<Route, {kind: "automations"}> }) {
-  return <section className="mx-auto flex w-full min-w-0 max-w-[1120px] flex-col gap-6 p-8 max-[767px]:px-4 max-[767px]:py-6" aria-labelledby="automations-title"><AutomationsPanel api={api} route={route} /></section>;
+export function AutomationsView({ api, route, canManage }: { api: Api; route?: Extract<Route, {kind: "automations"}>; canManage?: boolean }) {
+  return <section className="mx-auto flex w-full min-w-0 max-w-[1120px] flex-col gap-6 p-8 max-[767px]:px-4 max-[767px]:py-6" aria-labelledby="automations-title"><AutomationsPanel api={api} route={route} canManage={canManage} /></section>;
 }
 
 export function ConnectorsView({ api, integrationId, canManage = false }: { api: Api; integrationId?: string; canManage?: boolean }) {

@@ -87,6 +87,16 @@ describe("proposing", () => {
     expect(() => proposals.propose("propose_automation", ctx, { action: "disable", automationId: hook.id })).toThrow(/only scheduled/);
   });
 
+  test("a built-in template fills the proposal, and the stored payload is the complete automation", async () => {
+    const { proposalId } = proposals.propose("propose_automation", ctx, { action: "create", roomId: "main", template: "weekly-topic-digest", templateValues: { topic: "solar panels" } });
+    const change = (approvals.get(proposalId)!.payload as { change: Record<string, unknown> }).change;
+    expect(change).toMatchObject({ name: "Weekly topic digest", scheduleCron: "0 9 * * 1", prompt: expect.stringContaining("about solar panels.") });
+    await accept(proposalId);
+    expect(listAutomations(db)[0]).toMatchObject({ name: "Weekly topic digest", scheduleCron: "0 9 * * 1" });
+    expect(() => proposals.propose("propose_automation", ctx, { action: "create", roomId: "main", template: "weekly-topic-digest" })).toThrow(/placeholder/);
+    expect(() => proposals.propose("propose_automation", ctx, { action: "create", roomId: "main", template: "repository-activity" })).toThrow(/unknown template/);
+  });
+
   test("caps pending proposals per conversation", () => {
     for (let i = 0; i < 10; i++) proposals.propose("propose_automation", ctx, { ...create, name: `n${i}` });
     expect(() => proposals.propose("propose_automation", ctx, create)).toThrow(/too many/);

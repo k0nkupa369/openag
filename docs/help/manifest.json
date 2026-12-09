@@ -32,7 +32,7 @@
   {
     "slug": "conversations",
     "title": "Chats and rooms",
-    "summary": "Direct chats, guests, agent consultations, routing, context and Request details.",
+    "summary": "Direct chats, guests, consultations, routing and context.",
     "sources": [
       "docs/notes/conversation-model.md",
       "docs/notes/history-search.md",
@@ -109,17 +109,26 @@
   },
   {
     "slug": "proactive",
-    "title": "Proactive features and automations",
+    "title": "Proactive features",
     "summary": "Composio service checks, accounts, schedules, reflection and brief.",
     "sources": [
       "apps/daemon/src/proactive.ts",
       "apps/daemon/src/proactive-composio.ts",
       "docs/notes/proactive.md",
       "apps/daemon/src/brief.ts",
-      "docs/notes/reflection.md",
+      "docs/notes/reflection.md"
+    ]
+  },
+  {
+    "slug": "automations",
+    "title": "Automations and templates",
+    "summary": "Automations, templates, import/export and run history.",
+    "sources": [
       "apps/daemon/src/automations.ts",
-      "docs/notes/responsibilities.md",
-      "docs/notes/automations/README.md"
+      "apps/daemon/src/automation-templates.ts",
+      "apps/desk/src/components/AutomationTemplates.tsx",
+      "docs/notes/automations/README.md",
+      "docs/notes/responsibilities.md"
     ]
   },
   {
@@ -148,7 +157,7 @@
   {
     "slug": "mcp-servers",
     "title": "MCP servers",
-    "summary": "Custom MCP servers: checks, secrets, local commands, OAuth, private networks.",
+    "summary": "Custom MCP servers: checks, secrets, commands and OAuth.",
     "sources": [
       "apps/daemon/src/mcp-servers.ts",
       "apps/daemon/src/mcp-check.ts",
@@ -173,7 +182,7 @@
   {
     "slug": "agent-requests",
     "title": "Agent requests",
-    "summary": "Consulting an agent or guest from a direct chat; context, limits, cancel.",
+    "summary": "Consulting an agent or guest from a direct chat; limits, cancel.",
     "sources": [
       "docs/notes/agent-requests.md",
       "apps/daemon/src/agent-requests.ts",
@@ -209,7 +218,7 @@
   {
     "slug": "telegram",
     "title": "Telegram",
-    "summary": "Message agents from Telegram: setup, allow-list, replies, desk-only approvals.",
+    "summary": "Telegram setup, allow-list, replies and desk-only approvals.",
     "sources": [
       "docs/notes/telegram.md",
       "apps/desk/src/components/TelegramPanel.tsx"

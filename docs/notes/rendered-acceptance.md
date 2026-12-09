@@ -5,7 +5,7 @@
 ```sh
 pnpm -r build
 OPENAG_PLAYWRIGHT_MODULE=<path to playwright-core matching the installed Chromium> \
-OPENAG_EVIDENCE_DIR=<folder> node scripts/verify-rendered-acceptance.mjs [OA-476 OA-477 OA-466 OA-460 OA-459 sign-in telegram]
+OPENAG_EVIDENCE_DIR=<folder> node scripts/verify-rendered-acceptance.mjs [OA-476 OA-477 OA-466 OA-460 OA-459 sign-in telegram automation-templates]
 ```
 
 The Playwright module must match the Chromium build in `PLAYWRIGHT_BROWSERS_PATH`. Here playwright-core 1.62.1 matches Chromium build 1234; the run also needs `chromium_headless_shell-1234`.
@@ -29,6 +29,7 @@ The Playwright module must match the Chromium build in `PLAYWRIGHT_BROWSERS_PATH
 | skill-curator (0.8) | Revise approval card with the per-line diff against the current version (3 added, 2 removed); Skills panel Archived section with Restore; restore end to end (desktop light) returns the skill to the active list |
 | history-search (0.8) | Search command message results with highlighted words (sidebar Search, phone via navigation); no-match text (Ctrl+K, desktop); opening a result lands on the message with earlier and later context and Load earlier |
 | telegram (0.9) | Connectors Telegram card: Connected (bot username, last received, saved allow-list), Needs setup (token not set), Error (last error shown), inline allow-list validation with Save blocked, expanded setup guide, Limited device read-only (no allow-list, no Save). Status and the setting are mocked in the browser, so this covers the desk card only, not the daemon channel, the token or a real bot. Run as `node scripts/verify-rendered-acceptance.mjs telegram` (24 renders passed on branch `claude/release-0.9-telegram`) |
+| automation-templates (0.10) | Automations template gallery (five built-ins, schedule labels, Import shown), a template filling the create form (name, custom cron, placeholder field, prompt note), an invalid import file refused with the daemon's specific error and no form opened, and a Limited device browsing without Use or Import. Uses the real daemon template routes through an automations manager added to the fixture. Run as `node scripts/verify-rendered-acceptance.mjs automation-templates` (16 renders passed on branch `claude/release-0.10-templates`, 6 Dec 2026) |
 
 ## Defects found and fixed in this change
 

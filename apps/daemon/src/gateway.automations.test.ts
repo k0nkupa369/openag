@@ -175,3 +175,68 @@ describe("device access", () => {
     expect((await as(full.token, `/automations/${id}`, "DELETE")).status).toBe(204);
   });
 });
+
+describe("/automations templates", () => {
+  const template = { templateVersion: 1, name: "Topic digest", trigger: { kind: "cron", scheduleCron: "0 9 * * 1" }, prompt: "News about {{topic}}.", placeholders: [{ key: "topic", label: "Topic", kind: "text" }] };
+  const validate = (text: string, token = TOKEN) => app.request("/automations/templates/validate", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ text }) });
+
+  test("any device lists the built-in gallery; only owner or Full can validate or export", async () => {
+    const limited = authz.createDevice("phone");
+    const listed = await app.request("/automations/templates", { headers: { authorization: `Bearer ${limited.token}` } });
+    expect(listed.status).toBe(200);
+    const { templates } = (await listed.json()) as { templates: { id: string; template: { name: string } }[] };
+    expect(templates.map((t) => t.id)).toContain("weekly-topic-digest");
+    expect((await validate(JSON.stringify(template), limited.token)).status).toBe(403);
+    const id = ((await (await post("/automations", valid)).json()) as { automation: { id: string } }).automation.id;
+    expect((await app.request(`/automations/${id}/template`, { headers: { authorization: `Bearer ${limited.token}` } })).status).toBe(403);
+  });
+
+  test("a valid file parses; an invalid one returns one specific error and no template", async () => {
+    const ok = await validate(JSON.stringify(template));
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { template: { name: string } }).template.name).toBe("Topic digest");
+    const cases: [string, string][] = [
+      ["not json", "The file is not valid JSON."],
+      [JSON.stringify({ ...template, templateVersion: 2 }), "templateVersion: must be 1"],
+      [JSON.stringify({ ...template, prompt: "News about {{subject}}." }), "prompt: uses {{subject}}, which is not declared"],
+      [JSON.stringify({ ...template, trigger: { kind: "webhook" } }), "trigger.kind: must be cron or github_poll"],
+      [JSON.stringify({ ...template, roomId: "main" }), 'Unrecognized key: "roomId"'],
+    ];
+    for (const [text, error] of cases) {
+      const res = await validate(text);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error });
+    }
+  });
+
+  test("export keeps the schedule, prompt and approval flag, and never the conversation, agent, ids or poll token", async () => {
+    const cron = ((await (await post("/automations", { ...valid, allowApprovals: true })).json()) as { automation: { id: string } }).automation.id;
+    const exported = (await (await app.request(`/automations/${cron}/template`, { headers: auth })).json()) as { template: Record<string, unknown> };
+    expect(exported.template).toEqual({ templateVersion: 1, name: "Digest", description: "", trigger: { kind: "cron", scheduleCron: "0 10 * * *", outputMode: "room" }, prompt: SECRET, placeholders: [], suggested: { allowApprovals: true } });
+    const poll = ((await (await post("/automations", { name: "Repo", triggerKind: "github_poll", botId: "boss", prompt: "Summarise.", pollRepo: "acme/widgets", pollEveryMinutes: 60, hookEvents: ["issues"], pollToken: "ghp_POLLTOKEN1234567890" })).json()) as { automation: { id: string } }).automation.id;
+    const text = await (await app.request(`/automations/${poll}/template`, { headers: auth })).text();
+    for (const leaked of ["ghp_POLLTOKEN", "acme/widgets", poll, "boss", "main"]) expect(text).not.toContain(leaked);
+    const round = await validate(JSON.stringify((JSON.parse(text) as { template: unknown }).template));
+    expect(round.status).toBe(200);
+  });
+
+  test("an older automation whose stored prompt holds {{text}} can still be paused and edited, but not exported", async () => {
+    const id = ((await (await post("/automations", valid)).json()) as { automation: { id: string } }).automation.id;
+    db.prepare("UPDATE automations SET prompt = ? WHERE id = ?").run("Use the {{name}} merge field.", id);
+    expect((await put(`/automations/${id}`, { enabled: false })).status).toBe(200);
+    expect((await put(`/automations/${id}`, { name: "Renamed", scheduleCron: "0 11 * * *" })).status).toBe(200);
+    expect((await put(`/automations/${id}`, { prompt: "Now {{other}}." })).status).toBe(400);
+    const exported = await app.request(`/automations/${id}/template`, { headers: auth });
+    expect(exported.status).toBe(400);
+  });
+
+  test("a file saved with a byte-order mark still parses", async () => {
+    expect((await validate("\uFEFF" + JSON.stringify(template))).status).toBe(200);
+  });
+
+  test("the create route refuses a prompt that still holds a placeholder", async () => {
+    const res = await post("/automations", { ...valid, prompt: "News about {{ topic }}." });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "prompt: prompt still contains a {{placeholder}}; fill it in first" });
+  });
+});

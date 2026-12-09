@@ -1,6 +1,6 @@
 # Release 0.10: talk mode and automation templates
 
-Status: draft specification, 25 November 2026. It describes desired behavior and claims no implementation or acceptance. External publication is pending: no issue tracker or triage vocabulary is configured for this repo, and `origin` is public.
+Status: draft specification, 25 November 2026. **Templates built on branch `claude/release-0.10-templates` (6 December 2026)**: controlled tests, gateway tests and rendered desktop/phone checks; see `docs/notes/automations/README.md`, Templates. Talk mode is not built. External publication is pending: no issue tracker or triage vocabulary is configured for this repo, and `origin` is public.
 
 Ideas drawn from OpenClaw (Talk Mode) and from Goose recipes and Hermes automation templates. The two features are independent. Either can ship without the other.
 

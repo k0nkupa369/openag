@@ -58,6 +58,7 @@ import { deliverBrief } from "./brief.js";
 import type { Reflection } from "./reflection.js";
 import { readReflectionDetail } from "./reflection.js";
 import { AutomationError, type Automation, type AutomationManager } from "./automations.js";
+import { BUILT_IN_TEMPLATES, parseTemplate, templateFromAutomation } from "./automation-templates.js";
 import type { HookHandler } from "./hooks.js";
 import { newPushTopic, type Pusher } from "./push.js";
 import { WebPushError } from "./web-push-subscriptions.js";
@@ -1755,6 +1756,24 @@ export function createGateway(deps: GatewayDeps): Hono<AppEnv> {
       } catch (err) {
         return automationError(c, err);
       }
+    });
+
+    // Templates only fill the desk's create form; creating still goes through POST /automations and its validation.
+    app.get("/automations/templates", (c) => c.json({ templates: BUILT_IN_TEMPLATES }));
+    app.post("/automations/templates/validate", async (c) => {
+      const denied = automationOwner(c); if (denied) return denied;
+      const body = await jsonObject(c);
+      if (!body || typeof body.text !== "string") return c.json({ error: "body must be {text: string}" }, 400);
+      if (body.text.length > 64 * 1024) return c.json({ error: "The file is larger than 64 KB." }, 400);
+      const parsed = parseTemplate(body.text);
+      return parsed.ok ? c.json({ template: parsed.template }) : c.json({ error: parsed.error }, 400);
+    });
+    app.get("/automations/:id/template", (c) => {
+      const denied = automationOwner(c); if (denied) return denied;
+      const automation = am.get(c.req.param("id"));
+      if (!automation) return c.json({ error: "automation not found" }, 404);
+      const template = templateFromAutomation(automation);
+      return template ? c.json(getDefaultRedactor().redact({ template })) : c.json({ error: "Only scheduled and GitHub polling automations whose prompt has no {{…}} text can be exported." }, 400);
     });
 
     app.get("/automations/schedule-preview", c => {

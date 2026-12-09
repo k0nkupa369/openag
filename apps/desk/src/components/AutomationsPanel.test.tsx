@@ -517,3 +517,108 @@ describe("AutomationsPanel GitHub polling", () => {
 });
 
 vi.mock("../stream", () => { const subscribe = () => () => {}; return { useStream: () => ({ subscribe }) }; });
+
+describe("automation templates", () => {
+  const DIGEST = { templateVersion: 1 as const, name: "Weekly topic digest", description: "News on a topic.", trigger: { kind: "cron" as const, scheduleCron: "0 9 * * 1", outputMode: "room" as const }, prompt: "News about {{topic}}.", placeholders: [{ key: "topic", label: "Topic", kind: "text" as const, required: true }], suggested: { allowApprovals: true } };
+  const templateApi = (overrides: Partial<Record<keyof Api, unknown>> = {}) => makeApi({
+    listAutomationTemplates: vi.fn(async () => ({ templates: [{ id: "weekly-topic-digest", template: DIGEST }] })),
+    validateAutomationTemplate: vi.fn(async () => { throw new ApiError("prompt: uses {{subject}}, which is not declared", 400); }),
+    exportAutomationTemplate: vi.fn(async () => ({ template: DIGEST })),
+    ...overrides,
+  });
+  async function useDigest(api: Api) {
+    render(<AutomationsPanel api={api} />);
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "Templates" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use template: Weekly topic digest" }));
+  }
+
+  it("a template opens the create form filled in, with its placeholder as a field and nothing created", async () => {
+    const api = templateApi();
+    await useDigest(api);
+    expect((await screen.findByLabelText("Name") as HTMLInputElement).value).toBe("Weekly topic digest");
+    expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe("News about {{topic}}.");
+    expect(screen.getByLabelText("Topic")).toBeTruthy();
+    expect((screen.getByRole("checkbox", { name: /ask for approvals/ }) as HTMLButtonElement).getAttribute("aria-checked")).toBe("true");
+    expect(api.createAutomation).not.toHaveBeenCalled();
+  });
+
+  it("saving is refused while a placeholder is empty, then sends the filled prompt and the lowered permission", async () => {
+    const api = templateApi();
+    await useDigest(api);
+    await chooseOption(await screen.findByRole("combobox", { name: "Agent or room" }), "#Main");
+    await previewReady();
+    fireEvent.click(screen.getByRole("button", { name: "Create automation" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Fill in Topic before saving.");
+    expect(api.createAutomation).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Topic"), { target: { value: " solar panels " } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /ask for approvals/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Create automation" }));
+    await waitFor(() => expect(api.createAutomation).toHaveBeenCalledTimes(1));
+    expect(api.createAutomation).toHaveBeenCalledWith(expect.objectContaining({ name: "Weekly topic digest", scheduleCron: "0 9 * * 1", prompt: "News about solar panels.", allowApprovals: false, roomId: "main" }));
+  });
+
+  it("an empty optional placeholder is dropped, and a {{constructor}} marker is refused rather than crashing", async () => {
+    const optional = { ...DIGEST, prompt: "News about {{topic}}.{{extra}}", placeholders: [...DIGEST.placeholders, { key: "extra", label: "Extra note", kind: "text" as const, required: false }] };
+    const api = templateApi({ listAutomationTemplates: vi.fn(async () => ({ templates: [{ id: "x", template: optional }] })) });
+    await useDigest(api);
+    await chooseOption(await screen.findByRole("combobox", { name: "Agent or room" }), "#Main");
+    fireEvent.change(screen.getByLabelText("Topic"), { target: { value: "tides" } });
+    expect(screen.getByLabelText("Extra note (optional)")).toBeTruthy();
+    await previewReady();
+    fireEvent.click(screen.getByRole("button", { name: "Create automation" }));
+    await waitFor(() => expect(api.createAutomation).toHaveBeenCalledWith(expect.objectContaining({ prompt: "News about tides." })));
+    cleanup();
+    const plain = makeApi();
+    render(<AutomationsPanel api={plain} />);
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "New automation" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "X" } });
+    fireEvent.change(screen.getByLabelText("Prompt"), { target: { value: "Say {{constructor}}" } });
+    await chooseOption(screen.getByRole("combobox", { name: "Agent or room" }), "#Main");
+    await previewReady();
+    fireEvent.click(screen.getByRole("button", { name: "Create automation" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("The prompt still contains {{constructor}}. Replace it before saving.");
+    expect(plain.createAutomation).not.toHaveBeenCalled();
+  });
+
+  it("an invalid import file shows the daemon's error and fills nothing", async () => {
+    const api = templateApi();
+    render(<AutomationsPanel api={api} />);
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "Templates" }));
+    await screen.findByRole("button", { name: "Use template: Weekly topic digest" });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['{"templateVersion":1}'], "bad.json", { type: "application/json" })] } });
+    expect((await screen.findByText(/Could not import/)).textContent).toContain("uses {{subject}}, which is not declared");
+    expect(screen.queryByLabelText("Name")).toBeNull();
+  });
+
+  it("a Limited device can browse templates but gets no Use, Import or Export", async () => {
+    const api = templateApi();
+    render(<AutomationsPanel api={api} canManage={false} />);
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "Templates" }));
+    expect(await screen.findByText("Weekly topic digest")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Use template/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Import file…" })).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Morning digest" }));
+    await screen.findByRole("menuitem", { name: "Edit" });
+    expect(screen.queryByRole("menuitem", { name: "Export as template" })).toBeNull();
+  });
+
+  it("export downloads the template the daemon returns", async () => {
+    const api = templateApi();
+    const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    render(<AutomationsPanel api={api} />);
+    await flush();
+    await rowAction("Morning digest", "Export as template");
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(api.exportAutomationTemplate).toHaveBeenCalledWith("auto_1");
+    expect(await (create.mock.calls[0]![0] as Blob).text()).toContain('"name": "Weekly topic digest"');
+    vi.restoreAllMocks();
+  });
+});
